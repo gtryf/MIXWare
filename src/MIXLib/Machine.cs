@@ -116,6 +116,12 @@ namespace MIXLib
         {
             devices = new MIXDevice[21];
 
+            // Tapes and disks keep their contents in memory until redirected to a file.
+            for (int unit = TAPE1; unit <= TAPE8; unit++)
+                devices[unit] = new Tape(this, new MemoryStream());
+            for (int unit = DISK1; unit <= DISK8; unit++)
+                devices[unit] = new Disk(this, new MemoryStream());
+
             devices[CARD_READER] = new CardReader(this, null);
             devices[CARD_PUNCH] = new CardPunch(this, null);
             devices[LINE_PRINTER] = new LinePrinter(this, Console.OpenStandardOutput());

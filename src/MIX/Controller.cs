@@ -153,7 +153,16 @@ namespace MIX
         private void Redirect(string[] what)
         {
             int unitId = int.Parse(what[0]);
-            if (what[1] == "console" || what[1] == "stdout")
+            if (unitId < 0 || unitId > MIXMachine.PAPER_TAPE)
+            {
+                Console.Error.WriteLine(string.Format("There is no unit {0}.", unitId));
+                return;
+            }
+
+            bool isBlockDevice = unitId <= MIXMachine.DISK8;
+            if (isBlockDevice && (what[1] == "console" || what[1] == "stdout"))
+                Console.Error.WriteLine("Tapes and disks can only be redirected to a file.");
+            else if (what[1] == "console" || what[1] == "stdout")
             {
                 machine.RedirectDevice(unitId, Console.OpenStandardOutput());
             }
@@ -167,6 +176,8 @@ namespace MIX
                 FileStream fs;
                 if (unitId == MIXMachine.CARD_READER)
                     fs = new FileStream(what[1], FileMode.Open);
+                else if (isBlockDevice)
+                    fs = new FileStream(what[1], FileMode.OpenOrCreate, FileAccess.ReadWrite);
                 else
                     fs = new FileStream(what[1], FileMode.Append);
                 machine.RedirectDevice(unitId, fs);
