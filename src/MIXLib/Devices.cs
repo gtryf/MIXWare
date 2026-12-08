@@ -171,7 +171,7 @@ namespace MIXLib
                                 read = Store.Read(buffer, 0, 6);
                             }
                             MIXWord w = MIXWord.FromByteArray(ms.ToArray());
-                            Machine.Memory[M + i].Value = w.Value;
+                            Machine.Memory[M + i].CopyFrom(w);
                         }
                     }
                 }
@@ -257,7 +257,7 @@ namespace MIXLib
                                 read = Store.Read(buffer, 0, 6);
                             }
                             MIXWord w = MIXWord.FromByteArray(ms.ToArray());
-                            Machine.Memory[M + i].Value = w.Value;
+                            Machine.Memory[M + i].CopyFrom(w);
                         }
                     }
                 }

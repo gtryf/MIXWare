@@ -319,7 +319,53 @@ namespace MIXLib
 
         public MIXWord(MIXWord w)
         {
-            Value = w.Value;
+            data = w.data;
+        }
+
+        public MIXWord(Sign sign, int magnitude)
+        {
+            UnsignedValue = magnitude;
+            Sign = sign;
+        }
+
+        #endregion
+
+        #region Sign-preserving access
+
+        public void CopyFrom(MIXWord w) => data = w.data;
+
+        // The field (L:R), with f = 8L + R, shifted to the right. The sign is
+        // taken only if the field includes it; otherwise it is +.
+        public MIXWord Field(int f)
+        {
+            byte l = (byte)(f / 8), r = (byte)(f % 8);
+            Sign sign = l == 0 ? Sign : Sign.Positive;
+            if (l == 0) l = 1;
+
+            return new MIXWord(sign, r == 0 ? 0 : this[l, r]);
+        }
+
+        // Stores the rightmost bytes of source into the field f, as STA does.
+        public void StoreField(MIXWord source, int f)
+        {
+            byte l = (byte)(f / 8), r = (byte)(f % 8);
+            if (l == 0)
+            {
+                Sign = source.Sign;
+                l = 1;
+            }
+
+            if (r >= l)
+                this[l, r] = source[(byte)(5 - (r - l)), 5];
+        }
+
+        // Sets the result of an addition; a zero result keeps the current sign.
+        public void SetSum(int sum)
+        {
+            if (sum == 0)
+                UnsignedValue = 0;
+            else
+                Value = sum;
         }
 
         #endregion
@@ -342,7 +388,8 @@ namespace MIXLib
 
 		public static MIXWord operator +(MIXWord w) => new MIXWord(w);
 
-		public static MIXWord operator -(MIXWord w) => new MIXWord(-w.Value);
+		public static MIXWord operator -(MIXWord w)
+		    => new MIXWord(w.Sign == Sign.Positive ? Sign.Negative : Sign.Positive, w.UnsignedValue);
 
 		public static MIXWord operator ++(MIXWord w) => new MIXWord(w + 1);
 
@@ -353,10 +400,18 @@ namespace MIXLib
         #region Binary Operators
 
         public static MIXWord operator +(MIXWord w1, MIXWord w2)
-		    => new MIXWord(w1.Value + w2.Value);
+        {
+            var result = new MIXWord(w1);
+            result.SetSum(w1.Value + w2.Value);
+            return result;
+        }
 
         public static MIXWord operator -(MIXWord w1, MIXWord w2)
-		    => new MIXWord(w1.Value - w2.Value);
+        {
+            var result = new MIXWord(w1);
+            result.SetSum(w1.Value - w2.Value);
+            return result;
+        }
 
         #endregion
 

@@ -270,7 +270,7 @@ namespace MIXLib.Parser
                         });
                     tokStream = tokStream.Skip(1);
 
-                    FRefSymb = "=" + litVal.Value + "=";
+                    FRefSymb = "=" + (litVal.Sign == Sign.Negative ? "-" : "") + litVal.UnsignedValue + "=";
                     return null;
                 }
                 else
@@ -285,18 +285,16 @@ namespace MIXLib.Parser
             MIXWord result = 0;
             MIXWord e = Expression();
             int f = (int)Field(); if (f == -1) f = 5;
-            byte w = (byte)(f % 8 - f / 8);
 
-            result[(byte)(f / 8), (byte)(f % 8)] = e[(byte)(5 - w), 5];
+            result.StoreField(e, f);
 
             while (tokStream.ToArray().Length > 0 && tokStream.First().Type == TokenType.COMMA)
             {
                 tokStream = tokStream.Skip(1);
                 e = Expression();
                 f = (int)Field(); if (f == -1) f = 5;
-                w = (byte)(f % 8 - f / 8);
 
-                result[(byte)(f / 8), (byte)(f % 8)] = e[(byte)(5 - w), 5];
+                result.StoreField(e, f);
             }
 
             return result;
@@ -347,7 +345,7 @@ namespace MIXLib.Parser
                     MIXWord word = new MIXWord();
                     if (a != null)
                     {
-                        word[0, 2] = a; word[3] = index; word[4] = f; word[5] = instr.OpCode;
+                        word[0, 2] = a; word.Sign = a.Sign; word[3] = index; word[4] = f; word[5] = instr.OpCode;
                         assembly.Add(new MemoryCell { SourceLocation = LineNumber, Location = locCounter, Contents = word });
                     }
                     else
@@ -479,8 +477,10 @@ namespace MIXLib.Parser
                 {
                     if (fr.Symbol.StartsWith("=", StringComparison.InvariantCultureIgnoreCase))
                     {
-                        int litVal = int.Parse(fr.Symbol.Substring(1, fr.Symbol.Length - 2));
-                        assembly.Add(new MemoryCell { Location = insertionPoint, SourceLocation = 0, Contents = new MIXWord(litVal) });
+                        string literal = fr.Symbol.Substring(1, fr.Symbol.Length - 2);
+                    var litVal = new MIXWord(literal.StartsWith("-") ? Sign.Negative : Sign.Positive,
+                        int.Parse(literal.TrimStart('-')));
+                        assembly.Add(new MemoryCell { Location = insertionPoint, SourceLocation = 0, Contents = litVal });
                     }
                     else
                         assembly.Add(new MemoryCell { Location = insertionPoint, SourceLocation = 0, Contents = new MIXWord() });

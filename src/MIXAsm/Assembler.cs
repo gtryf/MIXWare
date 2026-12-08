@@ -117,11 +117,11 @@ namespace MIXAsm
                 outp = comment + chunk.Count + string.Format("{0:0000}", chunk.First().Location);
                 foreach (var cell in chunk)
                 {
-                    int v = cell.Contents.Value;
+                    int v = cell.Contents.UnsignedValue;
 
-                    if (v < 0)
+                    if (cell.Contents.Sign == Sign.Negative)
                     {
-                        outp += Math.Abs(v).ToString().PadLeft(10, '0');
+                        outp += v.ToString().PadLeft(10, '0');
                         // Replace the last digit with the appropriate code
                         byte c = MIXMachine.CHAR_TABLE[outp[outp.Length - 1]];
                         outp = outp.Substring(0, outp.Length - 1);

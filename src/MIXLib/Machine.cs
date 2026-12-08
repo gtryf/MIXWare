@@ -181,7 +181,7 @@ namespace MIXLib
                 else
                 {
                     var instr = ilist.ElementAt(0);
-                    instr.Execute(new MIXWord(w[0, 2]), (byte)w[3], (byte)w[4]);
+                    instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
                     ExecutionTime += ii.Time;
                 }
             }
@@ -221,112 +221,112 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        A.Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        A.CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LDX",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        X.Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        X.CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD1",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[0].Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[0].CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD2",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[1].Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[1].CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD3",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[2].Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[2].CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD4",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[3].Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[3].CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD5",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[4].Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[4].CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD6",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[5].Value = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[5].CopyFrom(Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LDAN",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        A.Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        A.CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LDXN",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        X.Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        X.CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD1N",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[0].Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[0].CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD2N",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[1].Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[1].CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD3N",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[2].Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[2].CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD4N",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[3].Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[3].CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD5N",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[4].Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[4].CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
                 new MIXInstruction("LD6N",
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[5].Value = -Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        I[5].CopyFrom(-Memory[M].Field(f));
                         PC++;
                     }),
 
@@ -557,7 +557,7 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         byte l = (byte)(f / 8); byte r = (byte)(f % 8);
-                        int V = Memory[M][l, r];
+                        int V = Memory[M].Field(f).Value;
 
                         if (Math.Abs(A.Value + V) > MIXWord.MaxValue)
                         {
@@ -570,7 +570,7 @@ namespace MIXLib
                             A.UnsignedValue = result;
                         }
                         else
-                            A.Value += V;
+                            A.SetSum(A.Value + V);
 
                         PC++;
                     }),
@@ -579,7 +579,7 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         byte l = (byte)(f / 8); byte r = (byte)(f % 8);
-                        int V = Memory[M][l, r];
+                        int V = Memory[M].Field(f).Value;
 
                         if (Math.Abs(A.Value - V) > MIXWord.MaxValue)
                         {
@@ -592,7 +592,7 @@ namespace MIXLib
                             A.UnsignedValue = result;
                         }
                         else
-                            A.Value -= V;
+                            A.SetSum(A.Value - V);
 
                         PC++;
                     }),
@@ -601,10 +601,11 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         byte l = (byte)(f / 8); byte r = (byte)(f % 8);
-                        int V = Memory[M][l, r];
+                        MIXWord w = Memory[M].Field(f);
+                        int V = w.Value;
                         long result = (long)V * (long)A.Value;
 
-                        Sign resSign = result < 0 ? Sign.Negative : Sign.Positive;
+                        Sign resSign = w.Sign == A.Sign ? Sign.Positive : Sign.Negative;
                         string resultStr = Convert.ToString(Math.Abs(result), 2).PadLeft(60, '0');
 
                         A.Value = Convert.ToInt32(resultStr.Substring(0, 30), 2); A.Sign = resSign;
@@ -617,18 +618,21 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         byte l = (byte)(f / 8); byte r = (byte)(f % 8);
-                        int V = Memory[M][l, r];
+                        MIXWord w = Memory[M].Field(f);
+                        int V = w.Value;
 
                         if (V == 0 || (Math.Abs(A.Value) >= Math.Abs(V)))
                             Overflow = true;
                         else
                         {
-                            int sign = A[0];
+                            Sign dividendSign = A.Sign;
+                            Sign quotientSign = w.Sign == dividendSign ? Sign.Positive : Sign.Negative;
                             string numerString = Convert.ToString(A.UnsignedValue, 2).PadLeft(30, '0') + Convert.ToString(X.UnsignedValue, 2).PadLeft(30, '0');
                             long numer = Convert.ToInt64(numerString, 2);
-                            A.Value = (int)(numer / V);
-                            X.Value = (int)(numer % V);
-                            X[0] = sign;
+                            A.Value = (int)(numer / w.UnsignedValue);
+                            A.Sign = quotientSign;
+                            X.Value = (int)(numer % w.UnsignedValue);
+                            X.Sign = dividendSign;
                         }
 
                         PC++;
@@ -643,7 +647,7 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         A.Value = M;
-                        if (a.Value == 0)
+                        if (M == 0)
                             A.Sign = a.Sign;
 
                         PC++;
@@ -653,7 +657,7 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         X.Value = M;
-                        if (a.Value == 0)
+                        if (M == 0)
                             X.Sign = a.Sign;
 
                         PC++;
@@ -663,7 +667,7 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[0].Value = M;
-                        if (a.Value == 0)
+                        if (M == 0)
                             I[0].Sign = a.Sign;
 
                         PC++;
@@ -673,8 +677,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[1].Value = M;
-                        if (a.Value == 0)
-                            I[0].Sign = a.Sign;
+                        if (M == 0)
+                            I[1].Sign = a.Sign;
 
                         PC++;
                     }),
@@ -683,8 +687,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[2].Value = M;
-                        if (a.Value == 0)
-                            I[0].Sign = a.Sign;
+                        if (M == 0)
+                            I[2].Sign = a.Sign;
 
                         PC++;
                     }),
@@ -693,8 +697,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[3].Value = M;
-                        if (a.Value == 0)
-                            I[0].Sign = a.Sign;
+                        if (M == 0)
+                            I[3].Sign = a.Sign;
 
                         PC++;
                     }),
@@ -703,8 +707,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[4].Value = M;
-                        if (a.Value == 0)
-                            I[0].Sign = a.Sign;
+                        if (M == 0)
+                            I[4].Sign = a.Sign;
 
                         PC++;
                     }),
@@ -713,8 +717,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[5].Value = M;
-                        if (a.Value == 0)
-                            I[0].Sign = a.Sign;
+                        if (M == 0)
+                            I[5].Sign = a.Sign;
 
                         PC++;
                     }),
@@ -723,6 +727,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         A.Value = -M;
+                        if (M == 0)
+                            A.Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -731,6 +737,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         X.Value = -M;
+                        if (M == 0)
+                            X.Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -739,6 +747,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[0].Value = -M;
+                        if (M == 0)
+                            I[0].Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -747,6 +757,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[1].Value = -M;
+                        if (M == 0)
+                            I[1].Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -755,6 +767,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[2].Value = -M;
+                        if (M == 0)
+                            I[2].Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -763,6 +777,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[3].Value = -M;
+                        if (M == 0)
+                            I[3].Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -771,6 +787,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[4].Value = -M;
+                        if (M == 0)
+                            I[4].Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -779,6 +797,8 @@ namespace MIXLib
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         I[5].Value = -M;
+                        if (M == 0)
+                            I[5].Sign = a.Sign == Sign.Positive ? Sign.Negative : Sign.Positive;
 
                         PC++;
                     }),
@@ -797,7 +817,7 @@ namespace MIXLib
                             A.UnsignedValue = result;
                         }
                         else
-                            A.Value += M;
+                            A.SetSum(A.Value + M);
 
                         PC++;
                     }),
@@ -816,7 +836,7 @@ namespace MIXLib
                             X.UnsignedValue = result;
                         }
                         else
-                            X.Value += M;
+                            X.SetSum(X.Value + M);
 
                         PC++;
                     }),
@@ -824,7 +844,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[0].Value += M;
+                        I[0].SetSum(I[0].Value + M);
 
                         PC++;
                     }),
@@ -832,7 +852,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[1].Value += M;
+                        I[1].SetSum(I[1].Value + M);
 
                         PC++;
                     }),
@@ -840,7 +860,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[2].Value += M;
+                        I[2].SetSum(I[2].Value + M);
 
                         PC++;
                     }),
@@ -848,7 +868,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[3].Value += M;
+                        I[3].SetSum(I[3].Value + M);
 
                         PC++;
                     }),
@@ -856,7 +876,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[4].Value += M;
+                        I[4].SetSum(I[4].Value + M);
 
                         PC++;
                     }),
@@ -864,7 +884,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[5].Value += M;
+                        I[5].SetSum(I[5].Value + M);
 
                         PC++;
                     }),
@@ -883,7 +903,7 @@ namespace MIXLib
                             A.UnsignedValue = result;
                         }
                         else
-                            A.Value -= M;
+                            A.SetSum(A.Value - M);
 
                         PC++;
                     }),
@@ -902,7 +922,7 @@ namespace MIXLib
                             X.UnsignedValue = result;
                         }
                         else
-                            X.Value -= M;
+                            X.SetSum(X.Value - M);
 
                         PC++;
                     }),
@@ -910,7 +930,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[0].Value -= M;
+                        I[0].SetSum(I[0].Value - M);
 
                         PC++;
                     }),
@@ -918,7 +938,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[1].Value -= M;
+                        I[1].SetSum(I[1].Value - M);
 
                         PC++;
                     }),
@@ -926,7 +946,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[2].Value -= M;
+                        I[2].SetSum(I[2].Value - M);
 
                         PC++;
                     }),
@@ -934,7 +954,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[3].Value -= M;
+                        I[3].SetSum(I[3].Value - M);
 
                         PC++;
                     }),
@@ -942,7 +962,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[4].Value -= M;
+                        I[4].SetSum(I[4].Value - M);
 
                         PC++;
                     }),
@@ -950,7 +970,7 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        I[5].Value -= M;
+                        I[5].SetSum(I[5].Value - M);
 
                         PC++;
                     }),
@@ -963,8 +983,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        int aval = A[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = A.Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -980,8 +1000,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        int aval = X[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = X.Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -996,9 +1016,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        MIXWord j = new MIXWord(I[0][4, 5]);
-                        int aval = j[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = I[0].Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -1013,9 +1032,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        MIXWord j = new MIXWord(I[1][4, 5]);
-                        int aval = j[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = I[1].Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -1030,9 +1048,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        MIXWord j = new MIXWord(I[2][4, 5]);
-                        int aval = j[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = I[2].Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -1047,9 +1064,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        MIXWord j = new MIXWord(I[3][4, 5]);
-                        int aval = j[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = I[3].Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -1064,9 +1080,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        MIXWord j = new MIXWord(I[4][4, 5]);
-                        int aval = j[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = I[4].Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -1081,9 +1096,8 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        MIXWord j = new MIXWord(I[5][4, 5]);
-                        int aval = j[(byte)(f / 8), (byte)(f % 8)];
-                        int mval = Memory[M][(byte)(f / 8), (byte)(f % 8)];
+                        int aval = I[5].Field(f).Value;
+                        int mval = Memory[M].Field(f).Value;
 
                         if (aval - mval > 0)
                             CI = Comparison.GREATER;
@@ -1883,7 +1897,7 @@ namespace MIXLib
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         int target = I[0].Value;
                         for (int j = 0; j < f; j++, I[0].Value++)
-                            Memory[target + j].Value = Memory[M + j].Value;
+                            Memory[target + j].CopyFrom(Memory[M + j]);
 
                         PC++;
                     }),
