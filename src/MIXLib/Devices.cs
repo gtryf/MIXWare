@@ -1,7 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
-using System.Threading;
 
 namespace MIXLib
 {
@@ -95,23 +94,11 @@ namespace MIXLib
             return string.Format(result);
         }
 
-        public void Out(int M)
-        {
-            Thread t = new Thread(OutProc);
-            t.Start(M);
-        }
+        public void Out(int M) => OutProc(M);
 
-        public void In(int M)
-        {
-            Thread t = new Thread(InProc);
-            t.Start(M);
-        }
+        public void In(int M) => InProc(M);
 
-        public void IOC(int M)
-        {
-            Thread t = new Thread(IOCProc);
-            t.Start(M);
-        }
+        public void IOC(int M) => IOCProc(M);
 
         protected abstract void OutProc(object M);
         protected abstract void InProc(object M);
