@@ -1,8 +1,6 @@
 ﻿using System;
 using System.IO;
 using MIXLib;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -51,8 +49,15 @@ namespace MIX
                             Environment.Exit(0);
                             break;
                         case "load":
-                            int w = LoadImage(commands[1]);
-                            Console.WriteLine(string.Format("Loaded {0} word(s). PC set to {1}", w, machine.PC));
+                            try
+                            {
+                                int w = LoadImage(commands[1]);
+                                Console.WriteLine(string.Format("Loaded {0} word(s). PC set to {1}", w, machine.PC));
+                            }
+                            catch (InvalidDataException e)
+                            {
+                                Console.Error.WriteLine(e.Message);
+                            }
                             break;
                         case "loaddeck":
                             LoadDeck(commands[1]);
@@ -179,17 +184,15 @@ namespace MIX
 
         private int LoadImage(string dump)
         {
-            IFormatter formatter = new BinaryFormatter();
-            Stream stream = new FileStream(dump, FileMode.Open, FileAccess.Read, FileShare.Read);
-            MIXWord startLoc = (MIXWord)formatter.Deserialize(stream);
-            List<MemoryCell> data = (List<MemoryCell>)formatter.Deserialize(stream);
-            symbolTable = (Dictionary<string, MIXWord>)formatter.Deserialize(stream);
-            stream.Close();
+            BinaryImage image;
+            using (Stream stream = new FileStream(dump, FileMode.Open, FileAccess.Read, FileShare.Read))
+                image = BinaryImage.Read(stream);
 
-            machine.LoadImage(data);
-            machine.PC = startLoc;
+            symbolTable = image.Symbols;
+            machine.LoadImage(image.Cells);
+            machine.PC = image.StartLocation;
 
-            return data.Count;
+            return image.Cells.Count;
         }
 
         private void Clear(string[] what)

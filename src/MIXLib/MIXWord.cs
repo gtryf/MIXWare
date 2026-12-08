@@ -4,7 +4,6 @@ using System.Linq;
 
 namespace MIXLib
 {
-    [Serializable]
     public enum Sign
     {
         Positive,
@@ -24,7 +23,6 @@ namespace MIXLib
      * 
      * We choose (by convention) that 1 stands for negative while 0 stands for positive.
      */
-    [Serializable]
     public class MIXWord
     {
         #region Constants

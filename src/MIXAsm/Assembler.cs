@@ -3,9 +3,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
-
 using MIXLib;
 using MIXLib.Util;
 using MIXLib.Parser;
@@ -142,16 +139,19 @@ namespace MIXAsm
 
         private void AssembleBinary()
         {
-            IFormatter formatter = new BinaryFormatter();
             Stream stream;
             if (string.IsNullOrEmpty(OutputFile))
                 stream = Console.OpenStandardOutput();
             else
                 stream = new FileStream(OutputFile, FileMode.Create, FileAccess.Write, FileShare.None);
 
-            formatter.Serialize(stream, parser.StartLoc);
-            formatter.Serialize(stream, parser.Assembly);
-            formatter.Serialize(stream, parser.SymbolTable);
+            var image = new BinaryImage
+            {
+                StartLocation = parser.StartLoc,
+                Cells = parser.Assembly.ToList(),
+                Symbols = parser.SymbolTable
+            };
+            image.Write(stream);
             stream.Close();
         }
 

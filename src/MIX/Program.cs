@@ -5,8 +5,6 @@ using System.Text;
 
 using MIXLib;
 using MIXLib.Util;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.IO;
 
 namespace MIX
@@ -55,12 +53,20 @@ namespace MIX
                 }
                 else if (cmdLine.ContainsKey("--binary"))
                 {
-                    IFormatter formatter = new BinaryFormatter();
-                    MIXWord startLoc = (MIXWord)formatter.Deserialize(stream);
-                    List<MemoryCell> data = (List<MemoryCell>)formatter.Deserialize(stream);
+                    BinaryImage image;
+                    try
+                    {
+                        image = BinaryImage.Read(stream);
+                    }
+                    catch (InvalidDataException e)
+                    {
+                        Console.Error.WriteLine(e.Message);
+                        Environment.Exit(-1);
+                        return;
+                    }
 
-                    machine.LoadImage(data);
-                    machine.PC = startLoc;
+                    machine.LoadImage(image.Cells);
+                    machine.PC = image.StartLocation;
                     machine.Run();
                 }
             }
