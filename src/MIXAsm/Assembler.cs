@@ -90,6 +90,10 @@ namespace MIXAsm
             writer.WriteLine(" O O6 Z O6    I C O4 0 EH A  F F CF 0  E   EU 0 IH G BB   EJ  CA. Z EU   EH E BA");
             writer.WriteLine("   EU 2A-H S BB  C U 1AEH 2AEN V  E  CLU  ABG Z EH E BB J B. A  9               ");
 
+            // The loading routine on the first two cards works in the low end of memory.
+            if (parser.Assembly.Any(c => c.Location <= 100))
+                Console.Error.WriteLine("Warning: words at location 100 or below may be overwritten while the deck is loading.");
+
             byte remainder = (byte)(parser.Assembly.Count() % 7);
             string comment = Path.GetFileNameWithoutExtension(InputFile).PadRight(5).Substring(0, 5).ToUpper();
 
