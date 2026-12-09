@@ -59,6 +59,9 @@ namespace MIXLib.Parser
         }
 
         private Dictionary<byte, int> localSymbs;
+        // The digit of a dH label on the line being parsed, if any.
+        private byte? lineLocal;
+        private string endLabel;
 
         private int locCounter;
         private int insertionPoint;
@@ -109,9 +112,12 @@ namespace MIXLib.Parser
                 var symbName = tok.Text;
                 if (IsLocal(symbName))
                 {
+                    // dB is the closest previous dH, never one on this line.
                     var n = byte.Parse(symbName[0].ToString());
-                    if (localSymbs.ContainsKey(n))
-                        symbName = "|" + symbName[0] + "-" + localSymbs[n] + "|";
+                    int k = localSymbs.TryGetValue(n, out var count) ? count : 0;
+                    if (lineLocal == n)
+                        k--;
+                    symbName = "|" + n + "-" + k + "|";
                 }
                 if (!symbolTable.ContainsKey(symbName))
                     errors.Add(new ErrorInfo { Text = "ATOM: Undefined symbol: " + symbName, Line = LineNumber, Column = tok.ColumnNumber });
@@ -249,6 +255,9 @@ namespace MIXLib.Parser
             {
                 var first = tokStream.First();
 
+                if (first.Type == TokenType.COMMA || first.Type == TokenType.LPAREN)
+                    return result;
+
                 if (first.Type == TokenType.SYMBOL)
                 {
                     var symbName = first.Text;
@@ -265,6 +274,13 @@ namespace MIXLib.Parser
                     {
                         FRefSymb = symbName;
                         tokStream = tokStream.Skip(1);
+                        if (tokStream.Any() && tokStream.First().Type != TokenType.COMMA && tokStream.First().Type != TokenType.LPAREN)
+                            errors.Add(new ErrorInfo
+                            {
+                                Column = tokStream.First().ColumnNumber,
+                                Line = LineNumber,
+                                Text = "ADDRESS: A future reference must be the whole address: " + first.Text
+                            });
                         return null;
                     }
                     else
@@ -274,14 +290,15 @@ namespace MIXLib.Parser
                 {
                     tokStream = tokStream.Skip(1);
                     MIXWord litVal = WordValue();
-                    if (first.Type != TokenType.EQUALS)
+                    if (tokStream.Any() && tokStream.First().Type == TokenType.EQUALS)
+                        tokStream = tokStream.Skip(1);
+                    else
                         errors.Add(new ErrorInfo
                         {
                             Column = first.ColumnNumber,
                             Line = LineNumber,
-                            Text = "ADDRESS: Expected: '='"
+                            Text = "ADDRESS: Literal constant not closed, expected: '='"
                         });
-                    tokStream = tokStream.Skip(1);
 
                     FRefSymb = "=" + (litVal.Sign == Sign.Negative ? "-" : "") + litVal.UnsignedValue + "=";
                     return null;
@@ -317,6 +334,7 @@ namespace MIXLib.Parser
         {
             tokStream = s.Tokens;
             var lblText = string.Empty;
+            lineLocal = null;
 
             if (tokStream.First().Type == TokenType.LABEL)
             {
@@ -330,10 +348,22 @@ namespace MIXLib.Parser
                     else
                         localSymbs.Add(n, 1);
                     lblText = "|" + n + "-" + localSymbs[n] + "|";
+                    lineLocal = n;
                 }
                 if (tokStream.Skip(1).ToArray().Length > 0)
                 {
-                    symbolTable.Add(lblText, new MIXWord(locCounter));
+                    if (symbolTable.ContainsKey(lblText))
+                    {
+                        errors.Add(new ErrorInfo
+                        {
+                            Column = tokStream.First().ColumnNumber,
+                            Line = LineNumber,
+                            Text = "LINE: Symbol already defined: " + lblText
+                        });
+                        lblText = string.Empty;
+                    }
+                    else
+                        symbolTable.Add(lblText, new MIXWord(locCounter));
                     tokStream = tokStream.Skip(1);
                 }
                 else
@@ -417,6 +447,8 @@ namespace MIXLib.Parser
                     tokStream = tokStream.Skip(1);
                     StartLoc = WordValue();
                     insertionPoint = locCounter;
+                    if (!string.IsNullOrEmpty(lblText))
+                        endLabel = lblText;
                     break;
                 default:
                     errors.Add(new ErrorInfo
@@ -484,6 +516,8 @@ namespace MIXLib.Parser
 
         private void MakeFutureRefs()
         {
+            // Undefined symbols and literals are inserted just before END first,
+            // so that a label on END denotes the location after them.
             foreach (var fr in futureRefs)
             {
                 if (!symbolTable.ContainsKey(fr.Symbol))
@@ -501,7 +535,13 @@ namespace MIXLib.Parser
                     symbolTable.Add(fr.Symbol, new MIXWord(insertionPoint));
                     insertionPoint++;
                 }
+            }
 
+            if (endLabel != null)
+                symbolTable[endLabel] = new MIXWord(insertionPoint);
+
+            foreach (var fr in futureRefs)
+            {
                 MIXWord word = new MIXWord();
                 word[0, 2] = symbolTable[fr.Symbol];
                 word[3] = fr.Index;

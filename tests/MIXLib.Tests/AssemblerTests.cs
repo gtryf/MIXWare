@@ -82,6 +82,82 @@ namespace MIXLib.Tests
         public void MinusZeroAddressKeepsItsSign() =>
             Assert.Equal("-", SignOf(Assemble(" ENTA -0\n END 0\n").Assembly.First().Contents));
 
+        static string Errors(string source) => string.Join("; ", Assemble(source + "\n END 0\n").Errors.Select(e => e.Text));
+
+        // Local symbols: dB refers to the closest previous dH, never to a dH on the same line.
+        [Fact]
+        public void BackwardLocalSymbolSkipsItsOwnLine() =>
+            Assert.Equal(0, At(Assemble("2H NOP\n2H JMP 2B\n END 0\n"), 1)[0, 2]);
+
+        [Fact]
+        public void ForwardLocalSymbolSkipsItsOwnLine() =>
+            Assert.Equal(2, At(Assemble("2H JMP 2F\n NOP\n2H NOP\n END 0\n"), 0)[0, 2]);
+
+        [Fact]
+        public void BackwardLocalSymbolWithNoPreviousLineIsAnError() =>
+            Assert.NotEqual("", Errors("2H JMP 2B"));
+
+        // Rule 6(a): the A-part may be vacuous.
+        [Theory]
+        [InlineData(" LDA ,1", 1, 5)]
+        [InlineData(" LDA (1:3)", 0, 11)]
+        [InlineData(" LDA", 0, 5)]
+        public void AVacuousAddressIsZero(string source, int index, int field)
+        {
+            var p = Assemble(source + "\n END 0\n");
+            Assert.Empty(p.Errors);
+            var w = At(p, 0);
+            Assert.Equal(0, w[0, 2]);
+            Assert.Equal(index, w[3]);
+            Assert.Equal(field, w[4]);
+        }
+
+        // Rule 10: a label must be a symbol that has not been defined before.
+        [Theory]
+        [InlineData("A NOP\nA NOP")]
+        [InlineData("A EQU 5\nA NOP")]
+        [InlineData("A NOP\nA EQU 5")]
+        public void ALabelDefinedTwiceIsAnError(string source) =>
+            Assert.NotEqual("", Errors(source));
+
+        // Rule 12: a literal is a W-value enclosed between "=" signs.
+        [Fact]
+        public void AnUnclosedLiteralIsAnError() =>
+            Assert.NotEqual("", Errors(" LDA =5"));
+
+        // Note after rule 13: a future reference may only be used alone as the A-part.
+        [Theory]
+        [InlineData(" LDA X+1\nX CON 0")]
+        [InlineData(" LDA 2F+1\n2H CON 0")]
+        [InlineData(" CON X\nX CON 0")]
+        public void AFutureReferenceInsideAnExpressionIsAnError(string source) =>
+            Assert.NotEqual("", Errors(source));
+
+        [Fact]
+        public void AFutureReferenceMayHaveAnIndexAndAField()
+        {
+            var p = Assemble(" LDA X,2(1:3)\nX CON 0\n END 0\n");
+            Assert.Empty(p.Errors);
+            var w = At(p, 0);
+            Assert.Equal(1, w[0, 2]);
+            Assert.Equal(2, w[3]);
+            Assert.Equal(11, w[4]);
+        }
+
+        // Rule 6(c): a future reference denotes the eventual equivalent of the symbol, sign included.
+        [Fact]
+        public void AFutureReferenceKeepsTheSignOfItsSymbol() =>
+            Assert.Equal("-", SignOf(At(Assemble(" ENTA X\nX EQU -5\n END 0\n"), 0)));
+
+        // Rule 11(f): a label on END denotes the first location after the inserted words.
+        [Fact]
+        public void TheLabelOnEndFollowsTheInsertedWords() =>
+            Assert.Equal(2, Assemble(" LDA =5=\nB END 0\n").SymbolTable["B"].Value);
+
+        [Fact]
+        public void AReferenceToTheEndLabelFollowsTheInsertedWords() =>
+            Assert.Equal(3, At(Assemble(" LDA =5=\n JMP B\nB END 0\n"), 1)[0, 2]);
+
         // Rules 11(f) and 13: an undefined symbol becomes a CON 0 inserted before END.
         [Fact]
         public void UndefinedSymbolsAreInsertedBeforeEnd() =>
