@@ -31,7 +31,7 @@ namespace MIX
             Dictionary<string, string> cmdLine = CommandLineHelper.SplitCommandLine(Environment.CommandLine, aliases, true);
             if (cmdLine.Count == 0)
             {
-                Console.WriteLine("This is MIX v0.1, (c) 2009 George Tryfonas\nAn mplementation of the machine described by Don Knuth.\n\nType '?' or 'help' at the prompt for instructions.\n");
+                Console.WriteLine("This is MIX v0.1, (c) 2009 George Tryfonas\nAn implementation of the machine described by Don Knuth.\n\nType '?' or 'help' at the prompt for instructions.\n");
                 MIXController c = new MIXController();
                 c.Interface();
             }
