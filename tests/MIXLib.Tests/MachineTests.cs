@@ -260,6 +260,7 @@ namespace MIXLib.Tests
         [InlineData(5, 9)]
         [InlineData(39, 10)]
         [InlineData(1, 6)]
+        [InlineData(56, 6)]
         public void AnUndefinedInstructionStopsTheMachine(int c, int f)
         {
             var m = new MIXMachine();

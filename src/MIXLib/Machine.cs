@@ -177,9 +177,9 @@ namespace MIXLib
             InstructionInfo info = Disassemble(w);
 
             // A C and F pair that selects no operation stops the machine at the
-            // offending word. F = 6 on ADD, SUB, MUL and DIV is floating point,
-            // which this machine does not have.
-            if (info == null || (w[5] >= 1 && w[5] <= 4 && w[4] == 6))
+            // offending word. F = 6 on ADD, SUB, MUL, DIV and CMPA is floating point
+            // (FADD, FSUB, FMUL, FDIV, FCMP), which this machine does not have.
+            if (info == null || (w[4] == 6 && ((w[5] >= 1 && w[5] <= 4) || w[5] == 56)))
             {
                 Console.Error.WriteLine(string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
                 Running = false;
