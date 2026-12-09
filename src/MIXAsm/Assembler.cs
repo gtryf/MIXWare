@@ -48,8 +48,8 @@ namespace MIXAsm
             OutputFile = outputFile;
             PrettyPrinter = new PlainTextPrinter();
 
-            TextReader reader = new StreamReader(InputFile);
-            this.parser = new Parser(reader);
+            // Read the source at once, so the file is not left open.
+            this.parser = new Parser(new StringReader(File.ReadAllText(InputFile)));
         }
 
         public MIXAssembler(string inputFile, string outputFile) : this(inputFile, outputFile, Format.Binary) { }
