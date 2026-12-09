@@ -170,6 +170,35 @@ namespace MIXLib
 
         public int BreakpointCount => Breakpoints.Count;
 
+        // Section 1.3.1 leaves these undefined: an index other than 0 to 6, and on the
+        // operators that take a field of CONTENTS(M) (arithmetic, loads, stores and
+        // compares), a field other than (L:R) with L <= R <= 5, an M outside 0 to 3999,
+        // or an LDi or LDiN that would set bytes 1, 2 or 3 of the index register.
+        private string UndefinedOperand(MIXWord w)
+        {
+            int c = w[5], f = w[4], i = w[3];
+            if (i > 6)
+                return string.Format("Invalid index register {0}", i);
+
+            bool takesField = (c >= 1 && c <= 4) || (c >= 8 && c <= 33) || (c >= 56 && c <= 63);
+            if (!takesField)
+                return null;
+
+            int l = f / 8, r = f % 8;
+            if (l > r || r > 5)
+                return string.Format("Invalid field ({0}:{1})", l, r);
+
+            int M = (w.Sign == Sign.Negative ? -1 : 1) * w[1, 2] + (i > 0 ? I[i - 1].Value : 0);
+            if (M < 0 || M > 3999)
+                return string.Format("Address {0} out of range", M);
+
+            bool loadsIndex = (c >= 9 && c <= 14) || (c >= 17 && c <= 22);
+            if (loadsIndex && Memory[M].Field(f).UnsignedValue > 4095)
+                return string.Format("Value too large for rI{0}", c <= 14 ? c - 8 : c - 16);
+
+            return null;
+        }
+
         public void Step()
         {
             MIXWord w = Memory[PC];
@@ -182,6 +211,14 @@ namespace MIXLib
             if (info == null || (w[4] == 6 && ((w[5] >= 1 && w[5] <= 4) || w[5] == 56)))
             {
                 Console.Error.WriteLine(string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
+                Running = false;
+                return;
+            }
+
+            string fault = UndefinedOperand(w);
+            if (fault != null)
+            {
+                Console.Error.WriteLine(string.Format("{0} at {1:0000}", fault, PC));
                 Running = false;
                 return;
             }

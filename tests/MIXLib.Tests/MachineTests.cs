@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using MIXLib;
 using Xunit;
@@ -270,6 +271,48 @@ namespace MIXLib.Tests
             m.Step();
             Assert.False(m.Running);
             Assert.Equal(0, m.PC);
+        }
+
+        // What section 1.3.1 leaves undefined stops the machine too: a field that is not
+        // (L:R) with L <= R <= 5 (p.127), an index other than 0 to 6 (p.127), an address
+        // outside 0 to 3999 (p.127), and an LDi that would set bytes 1, 2 or 3 (p.129).
+        [Theory]
+        [InlineData(8, 2000, 0, 2 * 8 + 1)]
+        [InlineData(8, 2000, 0, 0 * 8 + 7)]
+        [InlineData(8, 2000, 0, 7 * 8 + 7)]
+        [InlineData(24, 2000, 0, 2 * 8 + 1)]
+        [InlineData(24, 2000, 0, 0 * 8 + 6)]
+        [InlineData(1, 2000, 0, 0 * 8 + 7)]
+        [InlineData(56, 2000, 0, 5 * 8 + 6)]
+        [InlineData(8, 2000, 7, 5)]
+        [InlineData(8, 3999, 1, 5)]
+        [InlineData(8, 0, 2, 5)]
+        [InlineData(9, 2000, 0, 5)]
+        [InlineData(17, 2000, 0, 5)]
+        public void AnUndefinedOperandStopsTheMachine(int c, int address, int i, int f)
+        {
+            var m = new MIXMachine();
+            m.Memory[2000] = Number(-1, 123456789);
+            m.A.Value = 5;
+            m.I[0].Value = 1;
+            m.I[1].Value = -1;
+            m.Memory[0] = Word(1, address / 64, address % 64, i, f, c);
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(0, m.PC);
+            Assert.Equal(5, m.A.Value);
+            Assert.Equal(-123456789, m.Memory[2000].Value);
+        }
+
+        [Theory]
+        [InlineData(" LD1 2000(4:5)", 63 * 64 + 63)]
+        [InlineData(" LD1 2000(0:0)", 0)]
+        public void LoadingAnIndexRegisterThatFitsGoesOn(string code, int value)
+        {
+            var m = Run(code, x => x.Memory[2000] = Number(-1, 123456789 / 4096 * 4096 + 63 * 64 + 63));
+            Assert.Equal(1, m.PC);
+            Assert.Equal(value, Math.Abs(m.I[0].Value));
         }
 
         [Fact]
