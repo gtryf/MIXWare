@@ -25,6 +25,36 @@ namespace MIXLib.Tests
         public void ExpressionsAreEvaluatedLeftToRight(string expression, string expected) =>
             Assert.Equal(expected, Constant(expression));
 
+        // Rule 5 defines each operator by a short MIX program, so results wrap and keep signs as the machine does.
+        [Theory]
+        [InlineData("100*100", "10000")]
+        [InlineData("1000/2", "500")]
+        [InlineData("-7/2", "-3")]
+        [InlineData("65536*65536", "0")]
+        [InlineData("1073741823+2", "1")]
+        [InlineData("-1:3", "-5")]
+        public void OperatorsWorkOnFullWords(string expression, string expected) =>
+            Assert.Equal(expected, Constant(expression));
+
+        [Theory]
+        [InlineData("-0*5")]
+        [InlineData("-0/5")]
+        [InlineData("-5+5")]
+        [InlineData("5-5", false)]
+        public void AZeroResultHasTheSignTheMachineWouldGiveIt(string expression, bool negative = true)
+        {
+            var p = Assemble(" CON " + expression + "\n END 0\n");
+            Assert.Empty(p.Errors);
+            Assert.Equal(negative ? MinusZero : PlusZero, p.Assembly.First().Contents.ToString());
+        }
+
+        [Theory]
+        [InlineData("1/0")]
+        [InlineData("1//0")]
+        [InlineData("3//2")]
+        public void DivisionWithNoDefinedResultIsAnError(string expression) =>
+            Assert.NotEmpty(Assemble(" CON " + expression + "\n END 0\n").Errors);
+
         [Fact]
         public void DoubleSlashGivesAFraction() =>
             Assert.Equal(((1L << 30) / 3).ToString(), Constant("1//3"));

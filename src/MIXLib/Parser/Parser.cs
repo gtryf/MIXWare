@@ -128,6 +128,18 @@ namespace MIXLib.Parser
             return 0;
         }
 
+        // The binary operations of rule 5 are defined by MIX programs, so a
+        // result keeps only the five low bytes, and a zero sum keeps the sign
+        // of the left operand, as ADD and SUB do.
+        private static MIXWord Word(bool negative, long magnitude) =>
+            new MIXWord(negative ? Sign.Negative : Sign.Positive, (int)(magnitude % (1L << 30)));
+
+        private static MIXWord Add(MIXWord a, MIXWord b)
+        {
+            long sum = (long)a.Value + b.Value;
+            return Word(sum == 0 ? a.Sign == Sign.Negative : sum < 0, Math.Abs(sum));
+        }
+
         private MIXWord Expression()
         {
             MIXWord result = new MIXWord();
@@ -152,35 +164,36 @@ namespace MIXLib.Parser
 
             while (tokStream.ToArray().Length > 0 && firstTerm.Contains(tokStream.First().Type))
             {
-                var oper = tokStream.First().Type;
+                var op = tokStream.First();
                 tokStream = tokStream.Skip(1);
 
                 var term = Atom();
 
-                switch (oper)
+                switch (op.Type)
                 {
                     case TokenType.PLUS:
-                        result += term;
+                        result = Add(result, term);
                         break;
                     case TokenType.MINUS:
-                        result -= term;
+                        result = Add(result, -term);
                         break;
                     case TokenType.STAR:
-                        result *= term;
+                        result = Word(result.Sign != term.Sign, (long)result.UnsignedValue * term.UnsignedValue);
                         break;
                     case TokenType.SLASH:
-                        result /= term;
+                        if (term.UnsignedValue == 0)
+                            errors.Add(new ErrorInfo { Text = "EXPRESSION: Division by zero", Line = LineNumber, Column = op.ColumnNumber });
+                        else
+                            result = Word(result.Sign != term.Sign, result.UnsignedValue / term.UnsignedValue);
                         break;
                     case TokenType.SLASHSLASH:
-                        string wordZero = "";
-                        for (int i = 0; i < 30; i++)
-                            wordZero += "0";
-                        long n = Convert.ToInt64(Convert.ToString(result.Value, 2) + wordZero, 2);
-                        n /= (long)term.Value;
-                        result = new MIXWord((int)n);
+                        if (term.UnsignedValue <= result.UnsignedValue)
+                            errors.Add(new ErrorInfo { Text = "EXPRESSION: The quotient of // does not fit in a word", Line = LineNumber, Column = op.ColumnNumber });
+                        else
+                            result = Word(result.Sign != term.Sign, ((long)result.UnsignedValue << 30) / term.UnsignedValue);
                         break;
                     case TokenType.COLON:
-                        result = new MIXWord(8 * result + term);
+                        result = Add(Word(result.Sign == Sign.Negative, 8L * result.UnsignedValue), term);
                         break;
                 }
             }

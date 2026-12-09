@@ -378,7 +378,7 @@ namespace MIXLib
 
 		public static implicit operator MIXWord(byte b) => new MIXWord(b);
 
-		public static explicit operator MIXWord(int i) => new MIXWord((byte)i);
+		public static explicit operator MIXWord(int i) => new MIXWord(i);
 
         #endregion
 
