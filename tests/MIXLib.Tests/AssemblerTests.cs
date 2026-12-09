@@ -93,6 +93,18 @@ namespace MIXLib.Tests
         public void ForwardLocalSymbolSkipsItsOwnLine() =>
             Assert.Equal(2, At(Assemble("2H JMP 2F\n NOP\n2H NOP\n END 0\n"), 0)[0, 2]);
 
+        // The example in the remarks after Program P: these three lines are equivalent to MOVE *-3(10).
+        [Fact]
+        public void LocalSymbolsFollowTheBookExample()
+        {
+            var p = Assemble(" ORIG 100\n2H EQU 10\n2H MOVE 2F(2B)\n2H EQU 2B-3\n END 0\n");
+            Assert.Empty(p.Errors);
+            var w = At(p, 100);
+            Assert.Equal(97, w[0, 2]);
+            Assert.Equal(10, w[4]);
+            Assert.Equal(7, w[5]);
+        }
+
         [Fact]
         public void BackwardLocalSymbolWithNoPreviousLineIsAnError() =>
             Assert.NotEqual("", Errors("2H JMP 2B"));
