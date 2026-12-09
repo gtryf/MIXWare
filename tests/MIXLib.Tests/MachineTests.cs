@@ -305,6 +305,79 @@ namespace MIXLib.Tests
             Assert.Equal(-123456789, m.Memory[2000].Value);
         }
 
+        // The rest of what 1.3.1 leaves undefined: an M that does not fit two bytes (p.127),
+        // MOVE or IN/OUT reaching past either end of memory (p.127), a unit that does not
+        // exist (p.137), an INCi, DECi, ENTi or ENNi result that does not fit rIi (p.133),
+        // and a jump, or the next instruction, outside 0 to 3999 (p.127).
+        // Each case runs one word at location 3998 with rI1 = i1 and rI2 = i2.
+        [Theory]
+        [InlineData(48, 4095, 1, 2, 1, 0)]         // ENTA 4095,1: M = 4096
+        [InlineData(7, 3999, 0, 2, 1000, 0)]       // MOVE 3999(2): source runs past 3999
+        [InlineData(7, 1000, 0, 2, 3999, 0)]       // MOVE 1000(2) to 3999: target runs past 3999
+        [InlineData(36, 3990, 0, 16, 0, 0)]        // IN 3990(16): card buffer runs past 3999
+        [InlineData(37, 0, 2, 18, 0, -1)]          // OUT -1(18)
+        [InlineData(36, 2000, 0, 21, 0, 0)]        // IN 2000(21): no unit 21
+        [InlineData(35, 0, 0, 25, 0, 0)]           // IOC 0(25)
+        [InlineData(39, 4000, 0, 0, 0, 0)]         // JMP 4000
+        [InlineData(39, 0, 2, 0, 0, -1)]           // JMP -1
+        [InlineData(49, 100, 0, 0, 4000, 0)]       // INC1 100 with rI1 = 4000
+        [InlineData(49, 100, 0, 1, -4000, 0)]      // DEC1 100 with rI1 = -4000
+        [InlineData(49, 4095, 2, 2, 0, 1)]         // ENT1 4095,2 with rI2 = 1
+        [InlineData(50, 4095, 1, 3, 1, 0)]         // ENN2 4095,1 with rI1 = 1
+        public void AnUndefinedEffectStopsTheMachine(int c, int address, int i, int f, int i1, int i2)
+        {
+            var m = new MIXMachine();
+            m.I[0].Value = i1;
+            m.I[1].Value = i2;
+            m.Memory[3998] = Word(1, address / 64, address % 64, i, f, c);
+            m.Memory[3999] = Number(1, 77);
+            m.PC = 3998;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(3998, m.PC);
+            Assert.Equal(0, m.J.Value);
+            Assert.Equal(i1, m.I[0].Value);
+            Assert.Equal(i2, m.I[1].Value);
+            Assert.Equal(77, m.Memory[3999].Value);
+        }
+
+        [Fact]
+        public void RunningPastTheLastLocationStopsTheMachine()
+        {
+            var m = new MIXMachine();
+            m.Memory[3999] = Word(1, 0, 0, 0, 0, 0);    // NOP
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(3999, m.PC);
+        }
+
+        [Fact]
+        public void HaltInTheLastLocationIsNotAnError()
+        {
+            var m = new MIXMachine();
+            m.Memory[3999] = Word(1, 0, 0, 0, 2, 5);    // HLT
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(4000, m.PC);
+        }
+
+        [Theory]
+        [InlineData(" JL 4000", 0)]                // a jump not taken never goes to M
+        [InlineData(" INC1 95", 4000)]
+        [InlineData(" ENN1 4095", 0)]
+        [InlineData(" MOVE 3998(2)", 1000)]
+        public void AnEffectThatFitsGoesOn(string code, int i1)
+        {
+            var m = Run(code, x => { x.I[0].Value = i1; x.Running = true; });
+            Assert.True(m.Running);
+            Assert.Equal(1, m.PC);
+        }
+
         [Theory]
         [InlineData(" LD1 2000(4:5)", 63 * 64 + 63)]
         [InlineData(" LD1 2000(0:0)", 0)]

@@ -40,7 +40,7 @@ namespace MIXLib
         /// <summary>
         /// The device's block size in MIX words
         /// </summary>
-        protected byte BlockSize { get; private set; }
+        public byte BlockSize { get; private set; }
         /// <summary>
         /// The MIX machine this device is attached to
         /// </summary>

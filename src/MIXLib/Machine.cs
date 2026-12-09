@@ -170,15 +170,46 @@ namespace MIXLib
 
         public int BreakpointCount => Breakpoints.Count;
 
-        // Section 1.3.1 leaves these undefined: an index other than 0 to 6, and on the
-        // operators that take a field of CONTENTS(M) (arithmetic, loads, stores and
-        // compares), a field other than (L:R) with L <= R <= 5, an M outside 0 to 3999,
-        // or an LDi or LDiN that would set bytes 1, 2 or 3 of the index register.
+        // Section 1.3.1 leaves these undefined: an index other than 0 to 6; an M that
+        // does not fit two bytes; on the operators that take a field of CONTENTS(M)
+        // (arithmetic, loads, stores and compares), a field other than (L:R) with
+        // L <= R <= 5 or an M outside 0 to 3999; MOVE or IN/OUT reaching past either end
+        // of memory; a unit that does not exist; an LDi or LDiN that would set bytes 1,
+        // 2 or 3 of the index register; and an INCi, DECi, ENTi or ENNi result that
+        // does not fit it. A jump outside memory is caught in Step, after the jump.
         private string UndefinedOperand(MIXWord w)
         {
             int c = w[5], f = w[4], i = w[3];
             if (i > 6)
                 return string.Format("Invalid index register {0}", i);
+
+            int M = (w.Sign == Sign.Negative ? -1 : 1) * w[1, 2] + (i > 0 ? I[i - 1].Value : 0);
+            if (Math.Abs(M) > 4095)
+                return string.Format("Address {0} does not fit two bytes", M);
+
+            if (c == 7 && f > 0)
+            {
+                if (M < 0 || M + f - 1 > 3999)
+                    return string.Format("MOVE from {0} runs outside memory", M);
+                if (I[0].Value < 0 || I[0].Value + f - 1 > 3999)
+                    return string.Format("MOVE to {0} runs outside memory", I[0].Value);
+            }
+
+            if (c >= 34 && c <= 38)
+            {
+                if (f >= devices.Length || devices[f] == null)
+                    return string.Format("No unit {0}", f);
+                if ((c == 36 || c == 37) && (M < 0 || M + devices[f].BlockSize - 1 > 3999))
+                    return string.Format("Buffer at {0} runs outside memory", M);
+            }
+
+            if (c >= 49 && c <= 54)
+            {
+                int current = I[c - 49].Value;
+                int result = f == 0 ? current + M : f == 1 ? current - M : f == 2 ? M : -M;
+                if (Math.Abs(result) > 4095)
+                    return string.Format("Result {0} does not fit rI{1}", result, c - 48);
+            }
 
             bool takesField = (c >= 1 && c <= 4) || (c >= 8 && c <= 33) || (c >= 56 && c <= 63);
             if (!takesField)
@@ -188,7 +219,6 @@ namespace MIXLib
             if (l > r || r > 5)
                 return string.Format("Invalid field ({0}:{1})", l, r);
 
-            int M = (w.Sign == Sign.Negative ? -1 : 1) * w[1, 2] + (i > 0 ? I[i - 1].Value : 0);
             if (M < 0 || M > 3999)
                 return string.Format("Address {0} out of range", M);
 
@@ -233,7 +263,19 @@ namespace MIXLib
             else
             {
                 var instr = ilist.ElementAt(0);
+                int at = PC, j = J.Value;
                 instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
+
+                // The next instruction must be in memory too: a jump outside 0 to 3999, or
+                // running past location 3999, stops the machine at this word. HLT stops it anyway.
+                if ((PC < 0 || PC > 3999) && ii.Name != "HLT")
+                {
+                    Console.Error.WriteLine(string.Format("Next location {0} out of range at {1:0000}", PC, at));
+                    PC = at;
+                    J.Value = j;
+                    Running = false;
+                    return;
+                }
                 // MOVE takes one unit plus two for each word moved.
                 ExecutionTime += ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
             }
