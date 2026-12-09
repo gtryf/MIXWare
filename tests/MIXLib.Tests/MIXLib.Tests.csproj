@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MIXLib\MIXLib.csproj" />
+    <ProjectReference Include="..\..\src\MIXAsm\MIXAsm.csproj" />
   </ItemGroup>
 
 </Project>
