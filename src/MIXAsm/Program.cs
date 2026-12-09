@@ -39,6 +39,7 @@ namespace MIXAsm
             aliases.Add("-f", "--format");
             aliases.Add("-a", "--append-deck");
             aliases.Add("-pp", "--pretty-print");
+            aliases.Add("-c", "--cards");
             aliases.Add("-?", "--help");
             aliases.Add("-h", "--help");
 
@@ -78,6 +79,8 @@ namespace MIXAsm
                 else
                     assembler = new MIXAssembler(inFile, outFile);
 
+                assembler.CardFormat = cmdLine.ContainsKey("--cards");
+
                 if (cmdLine.ContainsKey("--symtab"))
                 {
                     assembler.MakeSymbolTable = true;
@@ -103,7 +106,7 @@ namespace MIXAsm
                     if (assembler.Warnings.Count() > 0)
                     {
                         foreach (var e in assembler.Warnings)
-                            Console.Error.WriteLine(string.Format("Error at {0},{1}: {2}", e.Line, e.Column, e.Text));
+                            Console.Error.WriteLine(string.Format("Warning at {0},{1}: {2}", e.Line, e.Column, e.Text));
                         Console.Error.WriteLine("Assembly completed with warnings.");
                     }
                     else

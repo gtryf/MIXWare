@@ -21,7 +21,8 @@ namespace MIXAsm
         public string OutputFile { get; private set; }
         public Format OutputFormat { get; set; }
         public IPrettyPrinter PrettyPrinter { get; set; }
-        private readonly Parser parser;
+        private readonly string source;
+        private Parser parser;
 
         public string ListingFile { get; set; }
         public bool MakeSymbolTable { get; set; }
@@ -49,7 +50,7 @@ namespace MIXAsm
             PrettyPrinter = new PlainTextPrinter();
 
             // Read the source at once, so the file is not left open.
-            this.parser = new Parser(new StringReader(File.ReadAllText(InputFile)));
+            source = File.ReadAllText(InputFile);
         }
 
         public MIXAssembler(string inputFile, string outputFile) : this(inputFile, outputFile, Format.Binary) { }
@@ -58,8 +59,12 @@ namespace MIXAsm
 
         public MIXAssembler(string inputFile) : this(inputFile, null, Format.Binary) { }
 
+        /// <summary>The source is punched-card MIXAL (fixed columns) rather than the terminal format.</summary>
+        public bool CardFormat { get; set; }
+
         public int Assemble()
         {
+            parser = new Parser(new StringReader(CardFormat ? MIXLib.Parser.CardFormat.Convert(source) : source));
             parser.ParseProgram();
 
             if (Errors.Count() == 0)
@@ -75,8 +80,8 @@ namespace MIXAsm
                 return 0;
         }
 
-        public IEnumerable<ErrorInfo> Errors { get { return parser.Errors; } }
-        public IEnumerable<ErrorInfo> Warnings { get { return parser.Warnings; } }
+        public IEnumerable<ErrorInfo> Errors { get { return parser?.Errors ?? Enumerable.Empty<ErrorInfo>(); } }
+        public IEnumerable<ErrorInfo> Warnings { get { return parser?.Warnings ?? Enumerable.Empty<ErrorInfo>(); } }
 
         private void AssembleCards()
         {
