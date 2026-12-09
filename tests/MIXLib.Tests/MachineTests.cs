@@ -1,3 +1,4 @@
+using System.Linq;
 using MIXLib;
 using Xunit;
 using static MIXLib.Tests.Mix;
@@ -142,6 +143,133 @@ namespace MIXLib.Tests
         [Fact]
         public void JumpOnNoOverflowTurnsTheToggleOff() =>
             Assert.False(Run(" ADD 2000\n JNOV 3000", m => { m.A.Value = MIXWord.MaxValue; m.Memory[2000] = new MIXWord(2); }, 2).Overflow);
+
+        [Fact]
+        public void JumpOnOverflowTurnsTheToggleOff()
+        {
+            var m = Run(" ADD 2000\n JOV 3000", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); }, 2);
+            Assert.False(m.Overflow);
+            Assert.Equal(3000, m.PC);
+        }
+
+        // rJ changes whenever a jump occurs, except on JSJ, and never on a jump not taken.
+        [Fact]
+        public void AJumpSetsRegisterJ()
+        {
+            var m = Run(" ADD 2000\n JOV 3000", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); }, 2);
+            Assert.Equal(2, m.J.Value);
+        }
+
+        [Fact]
+        public void JumpSaveJLeavesRegisterJAlone() =>
+            Assert.Equal(0, Run(" JSJ 3000").J.Value);
+
+        [Fact]
+        public void AJumpNotTakenLeavesRegisterJAlone() =>
+            Assert.Equal(0, Run(" JOV 3000").J.Value);
+
+        // Bytes 1, 2 and 3 of an index register count as zero in a comparison.
+        [Fact]
+        public void CompareIndexCannotBeGreaterOnBytesOneAndTwo() =>
+            Assert.Equal(Comparison.LESS, Run(" CMP1 2000(1:2)", m => { m.I[0].Value = 4000; m.Memory[2000] = Word(1, 1, 2, 3, 4, 5); }).CI);
+
+        // The overlapping MOVE example: with rI1 = 1001 the same word is copied three times.
+        [Fact]
+        public void MoveCopiesOneWordAtATime()
+        {
+            var m = Run(" MOVE 1000(3)", x =>
+            {
+                x.I[0].Value = 1001;
+                for (int i = 0; i < 4; i++)
+                    x.Memory[1000 + i] = new MIXWord(7 + i);
+            });
+            Assert.Equal(new[] { 7, 7, 7, 7 }, Enumerable.Range(1000, 4).Select(a => m.Memory[a].Value));
+            Assert.Equal(1004, m.I[0].Value);
+        }
+
+        // The shift examples of section 1.3.1, run in sequence.
+        [Fact]
+        public void ShiftsFollowTheBookExample()
+        {
+            var m = new MIXMachine();
+            Copy(Word(1, 1, 2, 3, 4, 5), m.A);
+            Copy(Word(-1, 6, 7, 8, 9, 10), m.X);
+
+            void Shift(int f, int count, MIXWord a, MIXWord x)
+            {
+                Execute(m, 6, count, f);
+                Assert.Equal(a.ToString(), m.A.ToString());
+                Assert.Equal(x.ToString(), m.X.ToString());
+            }
+
+            Shift(3, 1, Word(1, 0, 1, 2, 3, 4), Word(-1, 5, 6, 7, 8, 9));     // SRAX 1
+            Shift(0, 2, Word(1, 2, 3, 4, 0, 0), Word(-1, 5, 6, 7, 8, 9));     // SLA 2
+            Shift(5, 4, Word(1, 6, 7, 8, 9, 2), Word(-1, 3, 4, 0, 0, 5));     // SRC 4
+            Shift(1, 2, Word(1, 0, 0, 6, 7, 8), Word(-1, 3, 4, 0, 0, 5));     // SRA 2
+            Shift(4, 501, Word(1, 0, 6, 7, 8, 3), Word(-1, 4, 0, 0, 5, 0));   // SLC 501
+        }
+
+        // The conversion examples of section 1.3.1: NUM 0, INCA 1, CHAR 0.
+        [Fact]
+        public void CharConvertsBackToCharacterCodes()
+        {
+            var m = Run(" NUM 0\n INCA 1\n CHAR 0", x =>
+            {
+                Copy(Word(-1, 0, 0, 31, 32, 39), x.A);
+                Copy(Word(1, 37, 57, 47, 30, 30), x.X);
+            }, 3);
+            Assert.Equal(Word(-1, 30, 30, 31, 32, 39).ToString(), m.A.ToString());
+            Assert.Equal(Word(1, 37, 37, 36, 39, 39).ToString(), m.X.ToString());
+        }
+
+        // NUM keeps the remainder modulo b^5 when the number does not fit.
+        [Fact]
+        public void NumOverflowKeepsTheRemainderModuloBToTheFifth()
+        {
+            var m = Run(" NUM", x =>
+            {
+                Copy(Word(1, 39, 39, 39, 39, 39), x.A);
+                Copy(Word(1, 39, 39, 39, 39, 39), x.X);
+            });
+            Assert.Equal((int)(9999999999L % (1L << 30)), m.A.Value);
+        }
+
+        // Timing: loads, stores, shifts and comparisons take 2 units; MUL, NUM and CHAR 10; DIV 12; the rest 1.
+        [Fact]
+        public void EveryInstructionTakesTheTimeTheBookGives()
+        {
+            static int Expected(string name) =>
+                name is "ADD" or "SUB" || name.StartsWith("LD") || name.StartsWith("ST") || name.StartsWith("CMP")
+                    || name is "SLA" or "SRA" or "SLAX" or "SRAX" or "SLC" or "SRC" ? 2
+                : name is "MUL" or "NUM" or "CHAR" ? 10
+                : name == "DIV" ? 12
+                : 1;
+
+            Assert.All(MIXMachine.INSTRUCTION_LIST, i => Assert.True(Expected(i.Name) == i.Time, i.Name + " takes " + i.Time));
+        }
+
+        [Theory]
+        [InlineData(" MOVE 2000(3)", 7)]
+        [InlineData(" MOVE 2000(0)", 1)]
+        [InlineData(" HLT", 1)]
+        public void ExecutionTime(string code, int units) =>
+            Assert.Equal(units, Run(code, m => m.I[0].Value = 1000).ExecutionTime);
+
+        // An instruction word whose C and F select no operation stops the machine where it is.
+        [Theory]
+        [InlineData(5, 9)]
+        [InlineData(39, 10)]
+        [InlineData(1, 6)]
+        public void AnUndefinedInstructionStopsTheMachine(int c, int f)
+        {
+            var m = new MIXMachine();
+            m.Memory[0][4] = f;
+            m.Memory[0][5] = c;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(0, m.PC);
+        }
 
         [Fact]
         public void MoveCopiesMinusZero() =>

@@ -175,21 +175,30 @@ namespace MIXLib
             MIXWord w = Memory[PC];
 
             InstructionInfo info = Disassemble(w);
-            if (info != null)
-            {
-                InstructionInfo ii = info;
-                var ilist = from i in instructionTable
-                            where i.Name == ii.Name
-                            select i;
 
-                if (ilist.Count() == 0)
-                    Console.Error.WriteLine(string.Format("Instruction not found: '{0}'", ii.Name));
-                else
-                {
-                    var instr = ilist.ElementAt(0);
-                    instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
-                    ExecutionTime += ii.Time;
-                }
+            // A C and F pair that selects no operation stops the machine at the
+            // offending word. F = 6 on ADD, SUB, MUL and DIV is floating point,
+            // which this machine does not have.
+            if (info == null || (w[5] >= 1 && w[5] <= 4 && w[4] == 6))
+            {
+                Console.Error.WriteLine(string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
+                Running = false;
+                return;
+            }
+
+            InstructionInfo ii = info;
+            var ilist = from i in instructionTable
+                        where i.Name == ii.Name
+                        select i;
+
+            if (ilist.Count() == 0)
+                Console.Error.WriteLine(string.Format("Instruction not found: '{0}'", ii.Name));
+            else
+            {
+                var instr = ilist.ElementAt(0);
+                instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
+                // MOVE takes one unit plus two for each word moved.
+                ExecutionTime += ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
             }
 
             if (Breakpoints.Contains(PC))
@@ -1138,6 +1147,7 @@ namespace MIXLib
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         if (Overflow)
                         {
+                            Overflow = false;
                             J.Value = PC + 1;
                             PC = M;
                         }
@@ -2001,9 +2011,8 @@ namespace MIXLib
                         result += X[4] % 10;
                         result += X[5] % 10;
 
-                        long lVal = Convert.ToInt64(result);
-                        if (lVal > MIXWord.MaxValue)
-                            lVal %= 7776;
+                        // On overflow the remainder modulo b^5 is kept.
+                        long lVal = Convert.ToInt64(result) % (MIXWord.MaxValue + 1L);
 
                         A.UnsignedValue = Convert.ToInt32(lVal);
 
@@ -2128,7 +2137,7 @@ namespace MIXLib
 
                 new InstructionInfo { Name = "NUM", DefaultField = 0, OpCode = 5, Time = 10 },
                 new InstructionInfo { Name = "CHAR", DefaultField = 1, OpCode = 5, Time = 10 },
-                new InstructionInfo { Name = "HLT", DefaultField = 2, OpCode = 5, Time = 10 },
+                new InstructionInfo { Name = "HLT", DefaultField = 2, OpCode = 5, Time = 1 },
 
                 new InstructionInfo { Name = "SLA", DefaultField = 0, OpCode = 6, Time = 2 },
                 new InstructionInfo { Name = "SRA", DefaultField = 1, OpCode = 6, Time = 2 },
