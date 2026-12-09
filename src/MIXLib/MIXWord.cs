@@ -332,6 +332,27 @@ namespace MIXLib
 
         public void CopyFrom(MIXWord w) => data = w.data;
 
+        // Reads a signed decimal number; "-0" gives minus zero.
+        public static bool TryParse(string text, out MIXWord word)
+        {
+            word = null;
+            if (string.IsNullOrEmpty(text))
+                return false;
+
+            var sign = Sign.Positive;
+            if (text[0] == '-' || text[0] == '+')
+            {
+                sign = text[0] == '-' ? Sign.Negative : Sign.Positive;
+                text = text.Substring(1);
+            }
+
+            if (text.Length == 0 || !text.All(char.IsDigit) || !long.TryParse(text, out long magnitude) || magnitude > MaxValue)
+                return false;
+
+            word = new MIXWord(sign, (int)magnitude);
+            return true;
+        }
+
         // The field (L:R), with f = 8L + R, shifted to the right. The sign is
         // taken only if the field includes it; otherwise it is +.
         public MIXWord Field(int f)

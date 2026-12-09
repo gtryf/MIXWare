@@ -337,7 +337,7 @@ namespace MIX
                     }
                     break;
                 default:
-                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what));
+                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what[0]));
                     break;
             }
         }
@@ -438,41 +438,41 @@ namespace MIX
 
         private void Set(string[] what)
         {
+            if (what.Length == 0)
+            {
+                Console.Error.WriteLine("Missing parameter. Type 'help set' for the options.");
+                return;
+            }
+
+            // The value is the last parameter; a memory location comes before it.
+            MIXWord value = null;
+            int location = 0;
+            bool valueOk = what.Length >= 2 && MIXWord.TryParse(what[what.Length - 1], out value);
+            bool locationOk = what.Length >= 3 && int.TryParse(what[1], out location) && location >= 0 && location < machine.Memory.Length;
+
             switch (what[0])
             {
                 case "mem":
                 case "memory":
-                    machine.Memory[int.Parse(what[1])] = new MIXWord(int.Parse(what[2]));
+                    if (!locationOk || !valueOk)
+                        Console.Error.WriteLine("Usage: SET MEM {loc} {data}, with 0 <= loc < 4000 and data a signed number.");
+                    else
+                        machine.Memory[location] = value;
                     break;
                 case "ra":
-                    SetRegister(7, int.Parse(what[1]));
-                    break;
                 case "rx":
-                    SetRegister(8, int.Parse(what[1]));
-                    break;
                 case "rj":
-                    SetRegister(9, int.Parse(what[1]));
-                    break;
                 case "ri1":
-                    SetRegister(1, int.Parse(what[1]));
-                    break;
                 case "ri2":
-                    SetRegister(2, int.Parse(what[1]));
-                    break;
                 case "ri3":
-                    SetRegister(3, int.Parse(what[1]));
-                    break;
                 case "ri4":
-                    SetRegister(4, int.Parse(what[1]));
-                    break;
                 case "ri5":
-                    SetRegister(5, int.Parse(what[1]));
-                    break;
                 case "ri6":
-                    SetRegister(6, int.Parse(what[1]));
-                    break;
                 case "pc":
-                    SetRegister(12, int.Parse(what[1]));
+                    if (!valueOk)
+                        Console.Error.WriteLine("Usage: SET {register} {data}, with data a signed number.");
+                    else
+                        SetRegister(what[0], value);
                     break;
                 case "bp":
                 case "breakpoint":
@@ -482,31 +482,31 @@ namespace MIX
                         machine.AddBreakpoint(int.Parse(what[1]));
                     break;
                 default:
-                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what));
+                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what[0]));
                     break;
             }
         }
 
-        private void SetRegister(int which, int value)
+        private void SetRegister(string which, MIXWord value)
         {
             switch (which)
             {
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                case 5:
-                case 6:
-                    machine.I[which - 1].Value = value;
+                case "ri1":
+                case "ri2":
+                case "ri3":
+                case "ri4":
+                case "ri5":
+                case "ri6":
+                    machine.I[which[2] - '1'].CopyFrom(value);
                     break;
 
-                case 7: machine.A.Value = value;
+                case "ra": machine.A.CopyFrom(value);
                     break;
-                case 8: machine.X.Value = value;
+                case "rx": machine.X.CopyFrom(value);
                     break;
-                case 9: machine.J.Value = value;
+                case "rj": machine.J.CopyFrom(value);
                     break;
-                case 12: machine.PC = value;
+                case "pc": machine.PC = value.Value;
                     break;
 
                 default:
