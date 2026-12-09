@@ -176,7 +176,8 @@ namespace MIXLib
         // L <= R <= 5 or an M outside 0 to 3999; MOVE or IN/OUT reaching past either end
         // of memory; a unit that does not exist; an LDi or LDiN that would set bytes 1,
         // 2 or 3 of the index register; and an INCi, DECi, ENTi or ENNi result that
-        // does not fit it. A jump outside memory is caught in Step, after the jump.
+        // does not fit it; and a negative shift count. A jump outside memory is caught
+        // in Step, after the jump.
         private string UndefinedOperand(MIXWord w)
         {
             int c = w[5], f = w[4], i = w[3];
@@ -186,6 +187,9 @@ namespace MIXLib
             int M = (w.Sign == Sign.Negative ? -1 : 1) * w[1, 2] + (i > 0 ? I[i - 1].Value : 0);
             if (Math.Abs(M) > 4095)
                 return string.Format("Address {0} does not fit two bytes", M);
+
+            if (c == 6 && M < 0)
+                return string.Format("Shift by {0}", M);
 
             if (c == 7 && f > 0)
             {
@@ -264,17 +268,28 @@ namespace MIXLib
             {
                 var instr = ilist.ElementAt(0);
                 int at = PC, j = J.Value;
+                bool overflow = Overflow;
                 instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
 
-                // The next instruction must be in memory too: a jump outside 0 to 3999, or
-                // running past location 3999, stops the machine at this word. HLT stops it anyway.
-                if ((PC < 0 || PC > 3999) && ii.Name != "HLT")
+                // The next instruction must be in memory too. A jump outside 0 to 3999 is
+                // undone (jumps change only PC, rJ and the overflow toggle) and the machine
+                // stops at the jump. Any other instruction in location 3999 has taken effect;
+                // the machine stops with PC at 4000, as after HLT there.
+                if (PC < 0 || PC > 3999)
                 {
-                    Console.Error.WriteLine(string.Format("Next location {0} out of range at {1:0000}", PC, at));
-                    PC = at;
-                    J.Value = j;
+                    int c = w[5];
+                    if (c == 34 || (c >= 38 && c <= 47))
+                    {
+                        Console.Error.WriteLine(string.Format("Jump to {0} out of range at {1:0000}", PC, at));
+                        PC = at;
+                        J.Value = j;
+                        Overflow = overflow;
+                        Running = false;
+                        return;
+                    }
+                    if (ii.Name != "HLT")
+                        Console.Error.WriteLine(string.Format("Ran past location 3999 at {0:0000}", at));
                     Running = false;
-                    return;
                 }
                 // MOVE takes one unit plus two for each word moved.
                 ExecutionTime += ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);

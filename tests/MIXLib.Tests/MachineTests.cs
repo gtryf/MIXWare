@@ -324,6 +324,7 @@ namespace MIXLib.Tests
         [InlineData(49, 100, 0, 1, -4000, 0)]      // DEC1 100 with rI1 = -4000
         [InlineData(49, 4095, 2, 2, 0, 1)]         // ENT1 4095,2 with rI2 = 1
         [InlineData(50, 4095, 1, 3, 1, 0)]         // ENN2 4095,1 with rI1 = 1
+        [InlineData(6, 0, 2, 0, 0, -1)]            // SLA -1: a shift count must be nonnegative (p.135)
         public void AnUndefinedEffectStopsTheMachine(int c, int address, int i, int f, int i1, int i2)
         {
             var m = new MIXMachine();
@@ -342,16 +343,29 @@ namespace MIXLib.Tests
             Assert.Equal(77, m.Memory[3999].Value);
         }
 
+        // An instruction in location 3999 takes effect; there is no next location, so the machine stops.
         [Fact]
         public void RunningPastTheLastLocationStopsTheMachine()
         {
             var m = new MIXMachine();
-            m.Memory[3999] = Word(1, 0, 0, 0, 0, 0);    // NOP
+            m.Memory[3999] = Word(1, 0, 1, 0, 0, 49);   // INC1 1
             m.PC = 3999;
             m.Running = true;
             m.Step();
             Assert.False(m.Running);
-            Assert.Equal(3999, m.PC);
+            Assert.Equal(4000, m.PC);
+            Assert.Equal(1, m.I[0].Value);
+        }
+
+        // A jump outside memory does not happen: PC, rJ and the overflow toggle stay as they were.
+        [Fact]
+        public void AJumpOnOverflowOutsideMemoryKeepsTheToggle()
+        {
+            var m = Run(" ADD 2000\n JOV 4000,1", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); x.I[0].Value = 1; x.Running = true; }, 2);
+            Assert.False(m.Running);
+            Assert.Equal(1, m.PC);
+            Assert.True(m.Overflow);
+            Assert.Equal(0, m.J.Value);
         }
 
         [Fact]
