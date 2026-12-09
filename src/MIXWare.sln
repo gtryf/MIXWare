@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MIXLib", "MIXLib\MIXLib.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MIXAsm", "MIXAsm\MIXAsm.csproj", "{EE59ABE9-5D6B-4AF3-B4EE-CBDAC9754D64}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MIXLib.Tests", "..\tests\MIXLib.Tests\MIXLib.Tests.csproj", "{64406897-1A62-4223-98C3-021924BE1DFE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -25,6 +27,10 @@ Global
 		{EE59ABE9-5D6B-4AF3-B4EE-CBDAC9754D64}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EE59ABE9-5D6B-4AF3-B4EE-CBDAC9754D64}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EE59ABE9-5D6B-4AF3-B4EE-CBDAC9754D64}.Release|Any CPU.Build.0 = Release|Any CPU
+		{64406897-1A62-4223-98C3-021924BE1DFE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{64406897-1A62-4223-98C3-021924BE1DFE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{64406897-1A62-4223-98C3-021924BE1DFE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{64406897-1A62-4223-98C3-021924BE1DFE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
