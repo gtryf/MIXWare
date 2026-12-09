@@ -21,35 +21,30 @@ namespace MIXLib.Util
 
                 return !inQuotes && c == ' ';
             })
-            .Select(arg =>
-            {
-                if (noCase)
-                    return arg.Trim().TrimMatchingQuotes('\"').ToLower();
-                else
-                    return arg.Trim().TrimMatchingQuotes('\"');
-            }).Where(arg => !string.IsNullOrEmpty(arg)).Skip(1);
+            .Select(arg => arg.Trim().TrimMatchingQuotes('\"'))
+            .Where(arg => !string.IsNullOrEmpty(arg)).Skip(1);
 
             foreach (var a in argList)
             {
-                var parts = a.Split(':');
-
-                if (parts.Length == 1)
+                // Anything not starting with '-' is a file name, kept as written:
+                // a colon in it belongs to the path (C:\...).
+                if (!a.StartsWith("-"))
                 {
-                    if (aliases.ContainsKey(parts.First()))
-                        result.Add(aliases[parts.First()], null);
-                    else
-                        result.Add(parts.First(), null);
+                    result[a] = null;
+                    continue;
                 }
-                else
-                {
-                    string k = parts.First();
-                    string v = string.Join(":", parts.Skip(1).ToArray());
 
-                    if (aliases.ContainsKey(k))
-                        k = aliases[k];
+                // -switch or -switch:value; only the switch is case-insensitive.
+                int colon = a.IndexOf(':');
+                string k = colon < 0 ? a : a.Substring(0, colon);
+                string v = colon < 0 ? null : a.Substring(colon + 1);
 
-                    result.Add(k, v);
-                }
+                if (noCase)
+                    k = k.ToLowerInvariant();
+                if (aliases.ContainsKey(k))
+                    k = aliases[k];
+
+                result[k] = v;
             }
             
             return result;

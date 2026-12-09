@@ -13,7 +13,7 @@ namespace MIX
     {
         private static string GetInputFile(Dictionary<string, string> cmdLine)
         {
-            var a = cmdLine.Keys.Where(cl => !cl.StartsWith("-") && !cl.StartsWith("/"));
+            var a = cmdLine.Keys.Where(cl => !cl.StartsWith("-"));
             if (a.Count() > 0)
                 return a.First();
 
