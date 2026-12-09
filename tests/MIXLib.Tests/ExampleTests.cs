@@ -43,5 +43,27 @@ namespace MIXLib.Tests
                 .Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).ToList();
             Assert.Equal("    (    A    D    G)        (    C    E    B)", lines.Last());
         }
+        [Fact]
+        public void EasterGivesTheDatesOfEasterAndLeavesRoomForTheCardLoader()
+        {
+            // Exercise 1.3.2-14: the date of Easter for the years 2000 to 2050.
+            var p = Assemble(File.ReadAllText(Example("easter.mixal")));
+            Assert.Empty(p.Errors);
+            Assert.All(p.Assembly, cell => Assert.True(cell.Location > 100, "the card loader uses locations 0 to 100"));
+
+            var m = new MIXMachine();
+            var printed = new MemoryStream();
+            m.RedirectDevice(Printer, printed);
+            m.LoadImage(p.Assembly.ToList());
+            m.PC = p.StartLoc.Value;
+            m.Run();
+
+            var lines = Encoding.ASCII.GetString(printed.ToArray())
+                .Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+            Assert.Equal(51, lines.Count);
+            Assert.Equal("23   APRIL,    02000", lines[0]);
+            Assert.Equal("31   MARCH,    02024", lines[24]);
+            Assert.Equal("20   APRIL,    02025", lines[25]);
+        }
     }
 }

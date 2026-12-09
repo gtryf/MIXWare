@@ -1,3 +1,4 @@
+         ORIG 1000
 OUTDEV   EQU  18
 EASTER   STJ  EASTX
          STX  Y
