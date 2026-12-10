@@ -314,7 +314,7 @@ namespace MIXLib.Parser
         {
             MIXWord result = 0;
             MIXWord e = Expression();
-            int f = (int)Field(); if (f == -1) f = 5;
+            int f = WValueField();
 
             result.StoreField(e, f);
 
@@ -322,12 +322,32 @@ namespace MIXLib.Parser
             {
                 tokStream = tokStream.Skip(1);
                 e = Expression();
-                f = (int)Field(); if (f == -1) f = 5;
+                f = WValueField();
 
                 result.StoreField(e, f);
             }
 
             return result;
+        }
+
+        // The field of a W-value is (L:R) with 0 <= L <= R <= 5; without one it is (0:5).
+        private int WValueField()
+        {
+            int f = (int)Field();
+            if (f == -1)
+                return 5;
+
+            if (f / 8 > f % 8 || f % 8 > 5)
+            {
+                errors.Add(new ErrorInfo
+                {
+                    Line = LineNumber,
+                    Column = 0,
+                    Text = "LINE: Invalid field (" + f / 8 + ":" + f % 8 + ")."
+                });
+                return 5;
+            }
+            return f;
         }
 
         private void ParseLine(Scanner s)

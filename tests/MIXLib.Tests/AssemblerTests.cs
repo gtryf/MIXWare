@@ -181,6 +181,14 @@ namespace MIXLib.Tests
         public void TheStartLocationMustBeInMemory(string source) =>
             Assert.NotEmpty(Assemble(source + "\n").Errors);
 
+        // A field of a W-value is (L:R) with 0 <= L <= R <= 5.
+        [Theory]
+        [InlineData(" CON 1(2:1)")]
+        [InlineData(" CON 1(0:6)")]
+        [InlineData(" CON 1,2(3:1)")]
+        public void AnInvalidFieldInAWValueIsAnError(string source) =>
+            Assert.NotEmpty(Assemble(source + "\n END 0\n").Errors);
+
         [Fact]
         public void AFutureReferenceKeepsMinusZero() =>
             Assert.Equal("-", SignOf(At(Assemble(" ENTA Z\nZ EQU -0\n END 0\n"), 0)));
