@@ -242,7 +242,7 @@ namespace MIXLib.Tests
             static int Expected(string name) =>
                 name is "ADD" or "SUB" || name.StartsWith("LD") || name.StartsWith("ST") || name.StartsWith("CMP")
                     || name is "SLA" or "SRA" or "SLAX" or "SRAX" or "SLC" or "SRC" ? 2
-                : name is "MUL" or "NUM" or "CHAR" ? 10
+                : name is "MUL" or "NUM" or "CHAR" or "HLT" ? 10
                 : name == "DIV" ? 12
                 : 1;
 
@@ -252,9 +252,26 @@ namespace MIXLib.Tests
         [Theory]
         [InlineData(" MOVE 2000(3)", 7)]
         [InlineData(" MOVE 2000(0)", 1)]
-        [InlineData(" HLT", 1)]
+        [InlineData(" HLT", 10)]
         public void ExecutionTime(string code, int units) =>
             Assert.Equal(units, Run(code, m => m.I[0].Value = 1000).ExecutionTime);
+
+        // STJ stores the sign + for a field that starts at 0, then the low bytes of rJ like any other store.
+        [Fact]
+        public void StjOfTheSignOnlyStoresPlus()
+        {
+            var m = Run(" STJ 2000(0:0)", x => { x.J.Value = 1; x.Memory[2000] = Number(-1, 7); });
+            Assert.Equal("+", SignOf(m.Memory[2000]));
+            Assert.Equal(7, m.Memory[2000].UnsignedValue);
+        }
+
+        [Fact]
+        public void StjOfTheSignAndTheFirstByteStoresPlusAndTheLastByteOfRJ()
+        {
+            var m = Run(" STJ 2000(0:1)", x => { x.J.Value = 100; x.Memory[2000] = Number(-1, 0); });
+            Assert.Equal("+", SignOf(m.Memory[2000]));
+            Assert.Equal(100 % 64, m.Memory[2000][1]);
+        }
 
         // The time is that of the instruction as fetched, even when MOVE overwrites its own word.
         [Fact]
@@ -440,6 +457,20 @@ namespace MIXLib.Tests
             Assert.Equal(4000, m.PC);
             Assert.Equal(0, m.J.Value);
             Assert.Equal(1, m.ExecutionTime);
+        }
+
+        // With PC outside memory there is no instruction: the machine stops instead of failing.
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(4000)]
+        public void StepWithPcOutsideMemoryStopsTheMachine(int pc)
+        {
+            var m = new MIXMachine();
+            m.PC = pc;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(pc, m.PC);
         }
 
         [Fact]

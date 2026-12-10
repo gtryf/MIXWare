@@ -235,6 +235,14 @@ namespace MIXLib
 
         public void Step()
         {
+            // After a jump outside memory, or a set pc, there is no instruction to execute.
+            if (PC < 0 || PC > 3999)
+            {
+                Console.Error.WriteLine(string.Format("No instruction at {0}", PC));
+                Running = false;
+                return;
+            }
+
             // The instruction as fetched: it may overwrite its own word.
             MIXWord w = new MIXWord();
             w.CopyFrom(Memory[PC]);
@@ -652,11 +660,9 @@ namespace MIXLib
                     (a, i, f) =>
                     {
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
-                        byte l = (byte)(f / 8); byte r = (byte)(f % 8);
-                        byte width = (byte)(r - l);
-                        int V = Math.Abs(J[(byte)(5 - width), 5]);
 
-                        Memory[M][l, r] = V;
+                        // rJ is always positive; the field is stored like that of any other store.
+                        Memory[M].StoreField(new MIXWord(J.UnsignedValue), f);
                         PC++;
                     }),
                 new MIXInstruction("STZ",
@@ -2243,7 +2249,7 @@ namespace MIXLib
 
                 new InstructionInfo { Name = "NUM", DefaultField = 0, OpCode = 5, Time = 10 },
                 new InstructionInfo { Name = "CHAR", DefaultField = 1, OpCode = 5, Time = 10 },
-                new InstructionInfo { Name = "HLT", DefaultField = 2, OpCode = 5, Time = 1 },
+                new InstructionInfo { Name = "HLT", DefaultField = 2, OpCode = 5, Time = 10 },
 
                 new InstructionInfo { Name = "SLA", DefaultField = 0, OpCode = 6, Time = 2 },
                 new InstructionInfo { Name = "SRA", DefaultField = 1, OpCode = 6, Time = 2 },
