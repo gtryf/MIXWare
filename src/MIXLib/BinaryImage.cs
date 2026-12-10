@@ -75,7 +75,7 @@ namespace MIXLib
                     if (image.StartLocation.Value < 0 || image.StartLocation.Value >= MEMORY_SIZE)
                         throw new InvalidDataException($"Start location out of memory: {image.StartLocation.Value}.");
 
-                    for (int i = reader.ReadInt32(); i > 0; i--)
+                    for (int i = ReadCount(reader); i > 0; i--)
                     {
                         int location = reader.ReadInt32();
                         if (location < 0 || location >= MEMORY_SIZE)
@@ -83,7 +83,7 @@ namespace MIXLib
                         image.Cells.Add(new MemoryCell { Location = location, Contents = ReadWord(reader) });
                     }
 
-                    for (int i = reader.ReadInt32(); i > 0; i--)
+                    for (int i = ReadCount(reader); i > 0; i--)
                     {
                         string name = reader.ReadString();
                         image.Symbols[name] = ReadWord(reader);
@@ -104,6 +104,14 @@ namespace MIXLib
                     throw new InvalidDataException("The binary file has a malformed symbol name.");
                 }
             }
+        }
+
+        private static int ReadCount(BinaryReader reader)
+        {
+            int count = reader.ReadInt32();
+            if (count < 0)
+                throw new InvalidDataException($"The binary file has a negative count: {count}.");
+            return count;
         }
 
         private static void WriteWord(BinaryWriter writer, MIXWord word)

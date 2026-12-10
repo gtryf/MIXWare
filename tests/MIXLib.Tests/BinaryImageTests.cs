@@ -42,6 +42,26 @@ namespace MIXLib.Tests
             Assert.Throws<InvalidDataException>(() => BinaryImage.Read(stream));
         }
 
+        // A negative count of cells or symbols is malformed, not an empty list.
+        [Theory]
+        [InlineData(-1, 0)]
+        [InlineData(0, -1)]
+        public void ANegativeCountIsALoadError(int cells, int symbols)
+        {
+            var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
+            {
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("MIXB"));
+                writer.Write((byte)1);
+                writer.Write(0);
+                writer.Write(cells);
+                if (cells >= 0)
+                    writer.Write(symbols);
+            }
+            stream.Position = 0;
+            Assert.Throws<InvalidDataException>(() => BinaryImage.Read(stream));
+        }
+
         [Fact]
         public void AStartLocationInMemoryIsRead() =>
             Assert.Equal(3999, BinaryImage.Read(Image(3999)).StartLocation.Value);
