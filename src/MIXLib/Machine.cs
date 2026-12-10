@@ -235,7 +235,9 @@ namespace MIXLib
 
         public void Step()
         {
-            MIXWord w = Memory[PC];
+            // The instruction as fetched: it may overwrite its own word.
+            MIXWord w = new MIXWord();
+            w.CopyFrom(Memory[PC]);
 
             InstructionInfo info = Disassemble(w);
 
@@ -271,14 +273,17 @@ namespace MIXLib
                 bool overflow = Overflow;
                 instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
 
-                // The next instruction must be in memory too. A jump outside 0 to 3999 is
-                // undone (jumps change only PC, rJ and the overflow toggle) and the machine
-                // stops at the jump. Any other instruction in location 3999 has taken effect;
-                // the machine stops with PC at 4000, as after HLT there.
+                // The next instruction must be in memory too. A jump taken to a place outside
+                // 0 to 3999 is undone (jumps change only PC, rJ and the overflow toggle) and
+                // the machine stops at the jump. Any other instruction in location 3999, a
+                // jump not taken included, has taken effect; the machine stops with PC at
+                // 4000, as after HLT there. JMP and JSJ always jump; the others jumped to
+                // 4000 from 3999 if rJ shows it.
                 if (PC < 0 || PC > 3999)
                 {
                     int c = w[5];
-                    if (c == 34 || (c >= 38 && c <= 47))
+                    bool taken = PC != at + 1 || J.Value != j || (c == 39 && w[4] <= 1);
+                    if (taken && (c == 34 || (c >= 38 && c <= 47)))
                     {
                         Console.Error.WriteLine(string.Format("Jump to {0} out of range at {1:0000}", PC, at));
                         PC = at;

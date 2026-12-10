@@ -256,6 +256,14 @@ namespace MIXLib.Tests
         public void ExecutionTime(string code, int units) =>
             Assert.Equal(units, Run(code, m => m.I[0].Value = 1000).ExecutionTime);
 
+        // The time is that of the instruction as fetched, even when MOVE overwrites its own word.
+        [Fact]
+        public void AMoveThatOverwritesItselfTakesTheTimeOfTheInstructionFetched()
+        {
+            var m = Run(" MOVE 1000(1)", x => { x.I[0].Value = 0; x.Memory[1000] = Number(1, 0); });
+            Assert.Equal(3, m.ExecutionTime);
+        }
+
         // An instruction word whose C and F select no operation stops the machine where it is.
         [Theory]
         [InlineData(5, 9)]
@@ -366,6 +374,55 @@ namespace MIXLib.Tests
             Assert.Equal(1, m.PC);
             Assert.True(m.Overflow);
             Assert.Equal(0, m.J.Value);
+        }
+
+        // A jump not taken in location 3999 goes on like any other instruction there: it takes effect
+        // and the machine stops at 4000, with the jump's side effects and its time kept.
+        [Fact]
+        public void AJumpNotTakenInTheLastLocationCompletes()
+        {
+            var m = Run(" ADD 2000", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); });
+            Assert.True(m.Overflow);
+            int time = m.ExecutionTime;
+            m.Memory[3999] = Word(1, 46, 56, 0, 3, 39);   // JNOV 3000 with the toggle on: not taken, toggle off
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Overflow);
+            Assert.False(m.Running);
+            Assert.Equal(4000, m.PC);
+            Assert.Equal(0, m.J.Value);
+            Assert.Equal(time + 1, m.ExecutionTime);
+        }
+
+        // JMP and JSJ always jump, so one to 4000 from location 3999 is a jump outside memory.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void AJumpToThePlaceAfterTheLastLocationIsUndone(int f)
+        {
+            var m = new MIXMachine();
+            m.Memory[3999] = Word(1, 62, 32, 0, f, 39);   // JMP or JSJ 4000
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(3999, m.PC);
+            Assert.Equal(0, m.J.Value);
+        }
+
+        [Fact]
+        public void JBusNotTakenInTheLastLocationCompletes()
+        {
+            var m = new MIXMachine();
+            m.Memory[3999] = Word(1, 46, 56, 0, 0, 34);   // JBUS 3000(0): devices are never busy
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(4000, m.PC);
+            Assert.Equal(0, m.J.Value);
+            Assert.Equal(1, m.ExecutionTime);
         }
 
         [Fact]
