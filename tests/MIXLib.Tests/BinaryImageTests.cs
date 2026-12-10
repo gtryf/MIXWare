@@ -22,6 +22,24 @@ namespace MIXLib.Tests
             return stream;
         }
 
+        // A symbol name whose length is not a valid length prefix is a load error like any other.
+        [Fact]
+        public void AMalformedSymbolNameLengthIsALoadError()
+        {
+            var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
+            {
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("MIXB"));
+                writer.Write((byte)1);
+                writer.Write(0);                                   // start location
+                writer.Write(0);                                   // no cells
+                writer.Write(1);                                   // one symbol
+                writer.Write(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF });
+            }
+            stream.Position = 0;
+            Assert.Throws<InvalidDataException>(() => BinaryImage.Read(stream));
+        }
+
         [Fact]
         public void AStartLocationInMemoryIsRead() =>
             Assert.Equal(3999, BinaryImage.Read(Image(3999)).StartLocation.Value);
