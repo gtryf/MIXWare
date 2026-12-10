@@ -48,6 +48,20 @@ namespace MIXLib.Tests
             Assert.True(Same(1000, 2000));
         }
 
+        // A read past what was written yields a block of +0 and still moves the tape on by a block.
+        [Fact]
+        public void ReadingBeyondTheWrittenPartMovesTheTapeOnABlock()
+        {
+            Execute(m, IN, 2000, Tape);
+            Fill(1000, 7);
+            Execute(m, OUT, 1000, Tape);
+            Ioc(0, Tape);
+            Execute(m, IN, 2100, Tape);
+            Assert.All(Enumerable.Range(0, 100), i => Assert.Equal(0, Value(2100 + i)));
+            Execute(m, IN, 2200, Tape);
+            Assert.True(Same(1000, 2200));
+        }
+
         [Fact]
         public void TapeReadsOneBlockAtATime()
         {

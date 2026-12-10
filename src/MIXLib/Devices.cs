@@ -158,7 +158,12 @@ namespace MIXLib
         protected void ReadBlock(int M)
         {
             byte[] block = new byte[BlockBytes];
+            long start = Store.CanSeek ? Store.Position : 0;
             Store.ReadAtLeast(block, block.Length, false);
+
+            // A short read still moves the store on by a whole block.
+            if (Store.CanSeek)
+                Store.Position = start + BlockBytes;
 
             byte[] buffer = new byte[WORD_BYTES];
             for (int i = 0; i < BlockSize; i++)
