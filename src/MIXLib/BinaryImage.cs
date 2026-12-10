@@ -72,6 +72,9 @@ namespace MIXLib
                         Symbols = new Dictionary<string, MIXWord>()
                     };
 
+                    if (image.StartLocation.Value < 0 || image.StartLocation.Value >= MEMORY_SIZE)
+                        throw new InvalidDataException($"Start location out of memory: {image.StartLocation.Value}.");
+
                     for (int i = reader.ReadInt32(); i > 0; i--)
                     {
                         int location = reader.ReadInt32();
