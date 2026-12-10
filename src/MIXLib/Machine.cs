@@ -2123,8 +2123,11 @@ namespace MIXLib
                         result += X[4] % 10;
                         result += X[5] % 10;
 
-                        // On overflow the remainder modulo b^5 is kept.
-                        long lVal = Convert.ToInt64(result) % (MIXWord.MaxValue + 1L);
+                        // On overflow the toggle goes on and the remainder modulo b^5 is kept.
+                        long full = Convert.ToInt64(result);
+                        if (full > MIXWord.MaxValue)
+                            Overflow = true;
+                        long lVal = full % (MIXWord.MaxValue + 1L);
 
                         A.UnsignedValue = Convert.ToInt32(lVal);
 
@@ -2249,7 +2252,7 @@ namespace MIXLib
 
                 new InstructionInfo { Name = "NUM", DefaultField = 0, OpCode = 5, Time = 10 },
                 new InstructionInfo { Name = "CHAR", DefaultField = 1, OpCode = 5, Time = 10 },
-                new InstructionInfo { Name = "HLT", DefaultField = 2, OpCode = 5, Time = 10 },
+                new InstructionInfo { Name = "HLT", DefaultField = 2, OpCode = 5, Time = 1 },
 
                 new InstructionInfo { Name = "SLA", DefaultField = 0, OpCode = 6, Time = 2 },
                 new InstructionInfo { Name = "SRA", DefaultField = 1, OpCode = 6, Time = 2 },

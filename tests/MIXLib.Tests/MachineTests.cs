@@ -223,6 +223,29 @@ namespace MIXLib.Tests
             Assert.Equal(Word(1, 37, 37, 36, 39, 39).ToString(), m.X.ToString());
         }
 
+        // "Overflow is possible" (p.138): the toggle goes on when the number does not fit, and stays on otherwise.
+        [Fact]
+        public void NumSetsTheOverflowToggleWhenTheNumberDoesNotFit()
+        {
+            var m = Run(" NUM", x =>
+            {
+                Copy(Word(1, 39, 39, 39, 39, 39), x.A);
+                Copy(Word(1, 39, 39, 39, 39, 39), x.X);
+            });
+            Assert.True(m.Overflow);
+        }
+
+        [Fact]
+        public void NumLeavesTheOverflowToggleAloneWhenTheNumberFits()
+        {
+            var m = Run(" ADD 2000\n NUM", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); }, 1);
+            Assert.True(m.Overflow);
+            Copy(Word(1, 30, 30, 30, 30, 31), m.A);
+            Copy(Word(1, 30, 30, 30, 30, 30), m.X);
+            m.Step();
+            Assert.True(m.Overflow);
+        }
+
         // NUM keeps the remainder modulo b^5 when the number does not fit.
         [Fact]
         public void NumOverflowKeepsTheRemainderModuloBToTheFifth()
@@ -235,14 +258,14 @@ namespace MIXLib.Tests
             Assert.Equal((int)(9999999999L % (1L << 30)), m.A.Value);
         }
 
-        // Timing: loads, stores, shifts and comparisons take 2 units; MUL, NUM and CHAR 10; DIV 12; the rest 1.
+        // Timing (p.138): loads, stores, shifts and comparisons take 2 units; MUL, NUM and CHAR 10; DIV 12; the rest, HLT included, 1.
         [Fact]
         public void EveryInstructionTakesTheTimeTheBookGives()
         {
             static int Expected(string name) =>
                 name is "ADD" or "SUB" || name.StartsWith("LD") || name.StartsWith("ST") || name.StartsWith("CMP")
                     || name is "SLA" or "SRA" or "SLAX" or "SRAX" or "SLC" or "SRC" ? 2
-                : name is "MUL" or "NUM" or "CHAR" or "HLT" ? 10
+                : name is "MUL" or "NUM" or "CHAR" ? 10
                 : name == "DIV" ? 12
                 : 1;
 
@@ -252,7 +275,7 @@ namespace MIXLib.Tests
         [Theory]
         [InlineData(" MOVE 2000(3)", 7)]
         [InlineData(" MOVE 2000(0)", 1)]
-        [InlineData(" HLT", 10)]
+        [InlineData(" HLT", 1)]
         public void ExecutionTime(string code, int units) =>
             Assert.Equal(units, Run(code, m => m.I[0].Value = 1000).ExecutionTime);
 
