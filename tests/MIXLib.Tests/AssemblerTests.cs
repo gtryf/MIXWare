@@ -217,6 +217,15 @@ namespace MIXLib.Tests
         public void AnInvalidFieldInAWValueIsAnError(string source) =>
             Assert.NotEmpty(Assemble(source + "\n END 0\n").Errors);
 
+        // A field that is given counts, a negative one included; only a missing field means the default.
+        [Theory]
+        [InlineData(" CON 1(-8)")]
+        [InlineData(" CON 1(-1)")]
+        [InlineData(" LDA 0(-8)")]
+        [InlineData(" LDA 0(-1)")]
+        public void ASuppliedNegativeFieldIsAnError(string source) =>
+            Assert.NotEmpty(Assemble(source + "\n END 0\n").Errors);
+
         [Fact]
         public void AFutureReferenceKeepsMinusZero() =>
             Assert.Equal("-", SignOf(At(Assemble(" ENTA Z\nZ EQU -0\n END 0\n"), 0)));

@@ -228,6 +228,9 @@ namespace MIXLib.Parser
             return result;
         }
 
+        private bool FieldIsNext() =>
+            tokStream.Any() && tokStream.First().Type == TokenType.LPAREN;
+
         public MIXWord Field()
         {
             MIXWord result = new MIXWord(-1);
@@ -341,11 +344,12 @@ namespace MIXLib.Parser
         // The field of a W-value is (L:R) with 0 <= L <= R <= 5; without one it is (0:5).
         private int WValueField()
         {
+            bool supplied = FieldIsNext();
             int f = (int)Field();
-            if (f == -1)
+            if (!supplied)
                 return 5;
 
-            if (f / 8 > f % 8 || f % 8 > 5)
+            if (f < 0 || f / 8 > f % 8 || f % 8 > 5)
             {
                 errors.Add(new ErrorInfo
                 {
@@ -412,7 +416,7 @@ namespace MIXLib.Parser
                                     select i;
                     InstructionInfo instr = instrList.First();
                     tokStream = tokStream.Skip(1);
-                    MIXWord a = Address(); MIXWord index = Index(); MIXWord f = Field(); if (f == -1) f = instr.DefaultField;
+                    MIXWord a = Address(); MIXWord index = Index(); bool fieldSupplied = FieldIsNext(); MIXWord f = Field(); if (!fieldSupplied) f = instr.DefaultField;
                     string unfit =
                         a != null && a.UnsignedValue > 4095 ? "The address " + a.Value + " does not fit two bytes" :
                         index.Value < 0 || index.Value > 63 ? "The index " + index.Value + " does not fit a byte" :
