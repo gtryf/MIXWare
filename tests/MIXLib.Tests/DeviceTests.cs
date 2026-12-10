@@ -62,6 +62,20 @@ namespace MIXLib.Tests
             Assert.True(Same(1000, 2200));
         }
 
+        // A tape that holds anything but MIX words stops the machine and leaves memory as it was.
+        [Fact]
+        public void ATapeHoldingOtherBytesStopsTheMachine()
+        {
+            m.RedirectDevice(Tape, new MemoryStream(Enumerable.Repeat((byte)0xFF, 600).ToArray()));
+            m.Memory[2000] = Number(1, 77);
+            m.Memory[3999] = Word(1, 31, 40, 0, Tape, IN);   // IN 2000(3)
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(77, Value(2000));
+        }
+
         [Fact]
         public void TapeReadsOneBlockAtATime()
         {

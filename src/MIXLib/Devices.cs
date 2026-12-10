@@ -165,12 +165,23 @@ namespace MIXLib
             if (Store.CanSeek)
                 Store.Position = start + BlockBytes;
 
+            // The block holds a sign byte of 0 or 1 and five bytes below 64 for each word.
+            var words = new MIXWord[BlockSize];
             byte[] buffer = new byte[WORD_BYTES];
             for (int i = 0; i < BlockSize; i++)
             {
                 Array.Copy(block, i * WORD_BYTES, buffer, 0, WORD_BYTES);
-                Machine.Memory[M + i].CopyFrom(MIXWord.FromByteArray(buffer));
+                if (buffer[0] > 1 || buffer.Skip(1).Any(b => b > 63))
+                {
+                    Console.Error.WriteLine(string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
+                    Machine.Running = false;
+                    return;
+                }
+                words[i] = MIXWord.FromByteArray(buffer);
             }
+
+            for (int i = 0; i < BlockSize; i++)
+                Machine.Memory[M + i].CopyFrom(words[i]);
         }
     }
 
@@ -350,7 +361,8 @@ namespace MIXLib
                 if (Store != null)
                 {
                     int M = (int)data;
-                    Store.Seek(0, SeekOrigin.End);
+                    if (Store.CanSeek)
+                        Store.Seek(0, SeekOrigin.End);
 
                     for (int j = 0; j < BlockSize; j++)
                     {

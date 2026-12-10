@@ -95,6 +95,10 @@ namespace MIXLib
                 {
                     throw new InvalidDataException("The binary file is truncated.");
                 }
+                catch (IOException)
+                {
+                    throw new InvalidDataException("The binary file is malformed or cannot be read.");
+                }
                 catch (FormatException)
                 {
                     throw new InvalidDataException("The binary file has a malformed symbol name.");

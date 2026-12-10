@@ -22,9 +22,11 @@ namespace MIXLib.Tests
             return stream;
         }
 
-        // A symbol name whose length is not a valid length prefix is a load error like any other.
-        [Fact]
-        public void AMalformedSymbolNameLengthIsALoadError()
+        // A symbol name whose length prefix is malformed is a load error like any other.
+        [Theory]
+        [InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF })]   // never ends
+        [InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0x0F })]   // -1
+        public void AMalformedSymbolNameLengthIsALoadError(byte[] length)
         {
             var stream = new MemoryStream();
             using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
@@ -34,7 +36,7 @@ namespace MIXLib.Tests
                 writer.Write(0);                                   // start location
                 writer.Write(0);                                   // no cells
                 writer.Write(1);                                   // one symbol
-                writer.Write(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF });
+                writer.Write(length);
             }
             stream.Position = 0;
             Assert.Throws<InvalidDataException>(() => BinaryImage.Read(stream));
