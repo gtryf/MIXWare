@@ -59,6 +59,9 @@ namespace MIXLib.Parser
         }
 
         private Dictionary<byte, int> localSymbs;
+        // The digit of a dH label on the line being parsed, if any.
+        private byte? lineLocal;
+        private string endLabel;
 
         private int locCounter;
         private int insertionPoint;
@@ -109,9 +112,12 @@ namespace MIXLib.Parser
                 var symbName = tok.Text;
                 if (IsLocal(symbName))
                 {
+                    // dB is the closest previous dH, never one on this line.
                     var n = byte.Parse(symbName[0].ToString());
-                    if (localSymbs.ContainsKey(n))
-                        symbName = "|" + symbName[0] + "-" + localSymbs[n] + "|";
+                    int k = localSymbs.TryGetValue(n, out var count) ? count : 0;
+                    if (lineLocal == n)
+                        k--;
+                    symbName = "|" + n + "-" + k + "|";
                 }
                 if (!symbolTable.ContainsKey(symbName))
                     errors.Add(new ErrorInfo { Text = "ATOM: Undefined symbol: " + symbName, Line = LineNumber, Column = tok.ColumnNumber });
@@ -119,13 +125,33 @@ namespace MIXLib.Parser
                     return symbolTable[symbName];
             }
             else if (tok.Type == TokenType.NUMBER)
-                return new MIXWord(int.Parse(tok.Text));
+            {
+                int number = int.Parse(tok.Text);
+                if (number > MIXWord.MaxValue)
+                {
+                    errors.Add(new ErrorInfo { Text = "ATOM: The number " + number + " does not fit a word", Line = LineNumber, Column = tok.ColumnNumber });
+                    return 0;
+                }
+                return new MIXWord(number);
+            }
             else if (tok.Type == TokenType.STAR)
                 return new MIXWord(locCounter);
             else
                 errors.Add(new ErrorInfo { Text = "ATOM: Unexpected token: " + tok.Type, Line = LineNumber, Column = tok.ColumnNumber });
 
             return 0;
+        }
+
+        // The binary operations of rule 5 are defined by MIX programs, so a
+        // result keeps only the five low bytes, and a zero sum keeps the sign
+        // of the left operand, as ADD and SUB do.
+        private static MIXWord Word(bool negative, long magnitude) =>
+            new MIXWord(negative ? Sign.Negative : Sign.Positive, (int)(magnitude % (1L << 30)));
+
+        private static MIXWord Add(MIXWord a, MIXWord b)
+        {
+            long sum = (long)a.Value + b.Value;
+            return Word(sum == 0 ? a.Sign == Sign.Negative : sum < 0, Math.Abs(sum));
         }
 
         private MIXWord Expression()
@@ -152,35 +178,36 @@ namespace MIXLib.Parser
 
             while (tokStream.ToArray().Length > 0 && firstTerm.Contains(tokStream.First().Type))
             {
-                var oper = tokStream.First().Type;
+                var op = tokStream.First();
                 tokStream = tokStream.Skip(1);
 
                 var term = Atom();
 
-                switch (oper)
+                switch (op.Type)
                 {
                     case TokenType.PLUS:
-                        result += term;
+                        result = Add(result, term);
                         break;
                     case TokenType.MINUS:
-                        result -= term;
+                        result = Add(result, -term);
                         break;
                     case TokenType.STAR:
-                        result *= term;
+                        result = Word(result.Sign != term.Sign, (long)result.UnsignedValue * term.UnsignedValue);
                         break;
                     case TokenType.SLASH:
-                        result /= term;
+                        if (term.UnsignedValue == 0)
+                            errors.Add(new ErrorInfo { Text = "EXPRESSION: Division by zero", Line = LineNumber, Column = op.ColumnNumber });
+                        else
+                            result = Word(result.Sign != term.Sign, result.UnsignedValue / term.UnsignedValue);
                         break;
                     case TokenType.SLASHSLASH:
-                        string wordZero = "";
-                        for (int i = 0; i < 30; i++)
-                            wordZero += "0";
-                        long n = Convert.ToInt64(Convert.ToString(result.Value, 2) + wordZero, 2);
-                        n /= (long)term.Value;
-                        result = new MIXWord((int)n);
+                        if (term.UnsignedValue <= result.UnsignedValue)
+                            errors.Add(new ErrorInfo { Text = "EXPRESSION: The quotient of // does not fit in a word", Line = LineNumber, Column = op.ColumnNumber });
+                        else
+                            result = Word(result.Sign != term.Sign, ((long)result.UnsignedValue << 30) / term.UnsignedValue);
                         break;
                     case TokenType.COLON:
-                        result = new MIXWord(8 * result + term);
+                        result = Add(Word(result.Sign == Sign.Negative, 8L * result.UnsignedValue), term);
                         break;
                 }
             }
@@ -200,6 +227,9 @@ namespace MIXLib.Parser
 
             return result;
         }
+
+        private bool FieldIsNext() =>
+            tokStream.Any() && tokStream.First().Type == TokenType.LPAREN;
 
         public MIXWord Field()
         {
@@ -236,6 +266,9 @@ namespace MIXLib.Parser
             {
                 var first = tokStream.First();
 
+                if (first.Type == TokenType.COMMA || first.Type == TokenType.LPAREN)
+                    return result;
+
                 if (first.Type == TokenType.SYMBOL)
                 {
                     var symbName = first.Text;
@@ -252,6 +285,13 @@ namespace MIXLib.Parser
                     {
                         FRefSymb = symbName;
                         tokStream = tokStream.Skip(1);
+                        if (tokStream.Any() && tokStream.First().Type != TokenType.COMMA && tokStream.First().Type != TokenType.LPAREN)
+                            errors.Add(new ErrorInfo
+                            {
+                                Column = tokStream.First().ColumnNumber,
+                                Line = LineNumber,
+                                Text = "ADDRESS: A future reference must be the whole address: " + first.Text
+                            });
                         return null;
                     }
                     else
@@ -261,16 +301,17 @@ namespace MIXLib.Parser
                 {
                     tokStream = tokStream.Skip(1);
                     MIXWord litVal = WordValue();
-                    if (first.Type != TokenType.EQUALS)
+                    if (tokStream.Any() && tokStream.First().Type == TokenType.EQUALS)
+                        tokStream = tokStream.Skip(1);
+                    else
                         errors.Add(new ErrorInfo
                         {
                             Column = first.ColumnNumber,
                             Line = LineNumber,
-                            Text = "ADDRESS: Expected: '='"
+                            Text = "ADDRESS: Literal constant not closed, expected: '='"
                         });
-                    tokStream = tokStream.Skip(1);
 
-                    FRefSymb = "=" + litVal.Value + "=";
+                    FRefSymb = "=" + (litVal.Sign == Sign.Negative ? "-" : "") + litVal.UnsignedValue + "=";
                     return null;
                 }
                 else
@@ -284,28 +325,48 @@ namespace MIXLib.Parser
         {
             MIXWord result = 0;
             MIXWord e = Expression();
-            int f = (int)Field(); if (f == -1) f = 5;
-            byte w = (byte)(f % 8 - f / 8);
+            int f = WValueField();
 
-            result[(byte)(f / 8), (byte)(f % 8)] = e[(byte)(5 - w), 5];
+            result.StoreField(e, f);
 
             while (tokStream.ToArray().Length > 0 && tokStream.First().Type == TokenType.COMMA)
             {
                 tokStream = tokStream.Skip(1);
                 e = Expression();
-                f = (int)Field(); if (f == -1) f = 5;
-                w = (byte)(f % 8 - f / 8);
+                f = WValueField();
 
-                result[(byte)(f / 8), (byte)(f % 8)] = e[(byte)(5 - w), 5];
+                result.StoreField(e, f);
             }
 
             return result;
+        }
+
+        // The field of a W-value is (L:R) with 0 <= L <= R <= 5; without one it is (0:5).
+        private int WValueField()
+        {
+            bool supplied = FieldIsNext();
+            int f = (int)Field();
+            if (!supplied)
+                return 5;
+
+            if (f < 0 || f / 8 > f % 8 || f % 8 > 5)
+            {
+                errors.Add(new ErrorInfo
+                {
+                    Line = LineNumber,
+                    Column = 0,
+                    Text = "LINE: Invalid field (" + f / 8 + ":" + f % 8 + ")."
+                });
+                return 5;
+            }
+            return f;
         }
 
         private void ParseLine(Scanner s)
         {
             tokStream = s.Tokens;
             var lblText = string.Empty;
+            lineLocal = null;
 
             if (tokStream.First().Type == TokenType.LABEL)
             {
@@ -319,10 +380,22 @@ namespace MIXLib.Parser
                     else
                         localSymbs.Add(n, 1);
                     lblText = "|" + n + "-" + localSymbs[n] + "|";
+                    lineLocal = n;
                 }
                 if (tokStream.Skip(1).ToArray().Length > 0)
                 {
-                    symbolTable.Add(lblText, new MIXWord(locCounter));
+                    if (symbolTable.ContainsKey(lblText))
+                    {
+                        errors.Add(new ErrorInfo
+                        {
+                            Column = tokStream.First().ColumnNumber,
+                            Line = LineNumber,
+                            Text = "LINE: Symbol already defined: " + lblText
+                        });
+                        lblText = string.Empty;
+                    }
+                    else
+                        symbolTable.Add(lblText, new MIXWord(locCounter));
                     tokStream = tokStream.Skip(1);
                 }
                 else
@@ -343,11 +416,21 @@ namespace MIXLib.Parser
                                     select i;
                     InstructionInfo instr = instrList.First();
                     tokStream = tokStream.Skip(1);
-                    MIXWord a = Address(); MIXWord index = Index(); MIXWord f = Field(); if (f == -1) f = instr.DefaultField;
+                    MIXWord a = Address(); MIXWord index = Index(); bool fieldSupplied = FieldIsNext(); MIXWord f = Field(); if (!fieldSupplied) f = instr.DefaultField;
+                    string unfit =
+                        a != null && a.UnsignedValue > 4095 ? "The address " + a.Value + " does not fit two bytes" :
+                        index.Value < 0 || index.Value > 63 ? "The index " + index.Value + " does not fit a byte" :
+                        f.Value < 0 || f.Value > 63 ? "The field " + f.Value + " does not fit a byte" : null;
+                    if (unfit != null)
+                    {
+                        errors.Add(new ErrorInfo { Column = 0, Line = LineNumber, Text = "LINE: " + unfit + "." });
+                        locCounter++;
+                        break;
+                    }
                     MIXWord word = new MIXWord();
                     if (a != null)
                     {
-                        word[0, 2] = a; word[3] = index; word[4] = f; word[5] = instr.OpCode;
+                        word[0, 2] = a; word.Sign = a.Sign; word[3] = index; word[4] = f; word[5] = instr.OpCode;
                         assembly.Add(new MemoryCell { SourceLocation = LineNumber, Location = locCounter, Contents = word });
                     }
                     else
@@ -403,9 +486,26 @@ namespace MIXLib.Parser
                             Column = tokStream.First().ColumnNumber,
                             Text = "LINE: Multiple appearances of the END directive."
                         });
+                    var endColumn = tokStream.First().ColumnNumber;
                     tokStream = tokStream.Skip(1);
+
+                    // The label on END denotes the location after the words still to be inserted,
+                    // END's own operand included.
+                    if (!string.IsNullOrEmpty(lblText))
+                        symbolTable[lblText] = new MIXWord(locCounter + futureRefs
+                            .Select(fr => fr.Symbol).Where(s => !symbolTable.ContainsKey(s)).Distinct().Count());
+
                     StartLoc = WordValue();
+                    if (StartLoc.Value < 0 || StartLoc.Value > 3999)
+                        errors.Add(new ErrorInfo
+                        {
+                            Line = LineNumber,
+                            Column = endColumn,
+                            Text = "LINE: The start location " + StartLoc.Value + " is outside memory."
+                        });
                     insertionPoint = locCounter;
+                    if (!string.IsNullOrEmpty(lblText))
+                        endLabel = lblText;
                     break;
                 default:
                     errors.Add(new ErrorInfo
@@ -453,6 +553,15 @@ namespace MIXLib.Parser
                         Text = "PROGRAM: Line ended unexpectedly"
                     });
                 }
+                catch (KeyNotFoundException)
+                {
+                    errors.Add(new ErrorInfo
+                    {
+                        Column = 0,
+                        Line = LineNumber,
+                        Text = "LINE: A character that is not in the MIX character set."
+                    });
+                }
                 finally
                 {
                     LineNumber++;
@@ -469,18 +578,34 @@ namespace MIXLib.Parser
 
             // Fix the future references
             MakeFutureRefs();
+
+            // Every word must be in memory: ORIG, the program itself and the inserted words.
+            if (assembly.Any(c => c.Location < 0 || c.Location > 3999))
+            {
+                var outside = assembly.First(c => c.Location < 0 || c.Location > 3999);
+                errors.Add(new ErrorInfo
+                {
+                    Column = 0,
+                    Line = outside.SourceLocation,
+                    Text = "PROGRAM: A word is placed at location " + outside.Location + ", outside memory."
+                });
+            }
         }
 
         private void MakeFutureRefs()
         {
+            // Undefined symbols and literals are inserted just before END first,
+            // so that a label on END denotes the location after them.
             foreach (var fr in futureRefs)
             {
                 if (!symbolTable.ContainsKey(fr.Symbol))
                 {
                     if (fr.Symbol.StartsWith("=", StringComparison.InvariantCultureIgnoreCase))
                     {
-                        int litVal = int.Parse(fr.Symbol.Substring(1, fr.Symbol.Length - 2));
-                        assembly.Add(new MemoryCell { Location = insertionPoint, SourceLocation = 0, Contents = new MIXWord(litVal) });
+                        string literal = fr.Symbol.Substring(1, fr.Symbol.Length - 2);
+                    var litVal = new MIXWord(literal.StartsWith("-") ? Sign.Negative : Sign.Positive,
+                        int.Parse(literal.TrimStart('-')));
+                        assembly.Add(new MemoryCell { Location = insertionPoint, SourceLocation = 0, Contents = litVal });
                     }
                     else
                         assembly.Add(new MemoryCell { Location = insertionPoint, SourceLocation = 0, Contents = new MIXWord() });
@@ -488,9 +613,27 @@ namespace MIXLib.Parser
                     symbolTable.Add(fr.Symbol, new MIXWord(insertionPoint));
                     insertionPoint++;
                 }
+            }
+
+            if (endLabel != null)
+                symbolTable[endLabel] = new MIXWord(insertionPoint);
+
+            foreach (var fr in futureRefs)
+            {
+                if (symbolTable[fr.Symbol].UnsignedValue > 4095)
+                {
+                    errors.Add(new ErrorInfo
+                    {
+                        Column = 0,
+                        Line = fr.SourceLocation,
+                        Text = "LINE: The address " + symbolTable[fr.Symbol].Value + " does not fit two bytes."
+                    });
+                    continue;
+                }
 
                 MIXWord word = new MIXWord();
                 word[0, 2] = symbolTable[fr.Symbol];
+                word.Sign = symbolTable[fr.Symbol].Sign;
                 word[3] = fr.Index;
                 word[4] = fr.Field;
                 word[5] = fr.OpCode;

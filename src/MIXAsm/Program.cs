@@ -4,8 +4,6 @@ using System.Linq;
 using System.Text;
 using System.IO;
 
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 
 using MIXLib;
 using MIXLib.Util;
@@ -17,7 +15,7 @@ namespace MIXAsm
     {
         private static string GetInputFile(Dictionary<string, string> cmdLine)
         {
-            var a = cmdLine.Keys.Where(cl => !cl.StartsWith("-") && !cl.StartsWith("/"));
+            var a = cmdLine.Keys.Where(cl => !cl.StartsWith("-"));
             if (a.Count() > 0)
                 return a.First();
 
@@ -41,6 +39,7 @@ namespace MIXAsm
             aliases.Add("-f", "--format");
             aliases.Add("-a", "--append-deck");
             aliases.Add("-pp", "--pretty-print");
+            aliases.Add("-c", "--cards");
             aliases.Add("-?", "--help");
             aliases.Add("-h", "--help");
 
@@ -63,7 +62,7 @@ namespace MIXAsm
 
                 if (cmdLine.ContainsKey("--format"))
                 {
-                    switch (cmdLine["--format"])
+                    switch ((cmdLine["--format"] ?? "").ToLowerInvariant())
                     {
                         case "binary":
                             assembler = new MIXAssembler(inFile, outFile, Format.Binary);
@@ -79,6 +78,8 @@ namespace MIXAsm
                 }
                 else
                     assembler = new MIXAssembler(inFile, outFile);
+
+                assembler.CardFormat = cmdLine.ContainsKey("--cards");
 
                 if (cmdLine.ContainsKey("--symtab"))
                 {
@@ -98,6 +99,7 @@ namespace MIXAsm
                     foreach (var e in assembler.Errors)
                         Console.Error.WriteLine(string.Format("Error at {0},{1}: {2}", e.Line, e.Column, e.Text));
                     Console.Error.WriteLine("Assembly did not complete due to errors.");
+                    Environment.ExitCode = 1;
                 }
                 else
                 {
@@ -105,7 +107,7 @@ namespace MIXAsm
                     if (assembler.Warnings.Count() > 0)
                     {
                         foreach (var e in assembler.Warnings)
-                            Console.Error.WriteLine(string.Format("Error at {0},{1}: {2}", e.Line, e.Column, e.Text));
+                            Console.Error.WriteLine(string.Format("Warning at {0},{1}: {2}", e.Line, e.Column, e.Text));
                         Console.Error.WriteLine("Assembly completed with warnings.");
                     }
                     else

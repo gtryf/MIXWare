@@ -5,8 +5,6 @@ using System.Text;
 
 using MIXLib;
 using MIXLib.Util;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.IO;
 
 namespace MIX
@@ -15,7 +13,7 @@ namespace MIX
     {
         private static string GetInputFile(Dictionary<string, string> cmdLine)
         {
-            var a = cmdLine.Keys.Where(cl => !cl.StartsWith("-") && !cl.StartsWith("/"));
+            var a = cmdLine.Keys.Where(cl => !cl.StartsWith("-"));
             if (a.Count() > 0)
                 return a.First();
 
@@ -33,7 +31,7 @@ namespace MIX
             Dictionary<string, string> cmdLine = CommandLineHelper.SplitCommandLine(Environment.CommandLine, aliases, true);
             if (cmdLine.Count == 0)
             {
-                Console.WriteLine("This is MIX v0.1, (c) 2009 George Tryfonas\nAn mplementation of the machine described by Don Knuth.\n\nType '?' or 'help' at the prompt for instructions.\n");
+                Console.WriteLine("This is MIX v0.1, (c) 2009 George Tryfonas\nAn implementation of the machine described by Don Knuth.\n\nType '?' or 'help' at the prompt for instructions.\n");
                 MIXController c = new MIXController();
                 c.Interface();
             }
@@ -55,12 +53,20 @@ namespace MIX
                 }
                 else if (cmdLine.ContainsKey("--binary"))
                 {
-                    IFormatter formatter = new BinaryFormatter();
-                    MIXWord startLoc = (MIXWord)formatter.Deserialize(stream);
-                    List<MemoryCell> data = (List<MemoryCell>)formatter.Deserialize(stream);
+                    BinaryImage image;
+                    try
+                    {
+                        image = BinaryImage.Read(stream);
+                    }
+                    catch (InvalidDataException e)
+                    {
+                        Console.Error.WriteLine(e.Message);
+                        Environment.Exit(-1);
+                        return;
+                    }
 
-                    machine.LoadImage(data);
-                    machine.PC = startLoc;
+                    machine.LoadImage(image.Cells);
+                    machine.PC = image.StartLocation;
                     machine.Run();
                 }
             }

@@ -1,8 +1,6 @@
 ﻿using System;
 using System.IO;
 using MIXLib;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -29,6 +27,8 @@ namespace MIX
                 // Get next command
                 Console.Write("> ");
                 input = Console.ReadLine();
+                if (input == null)
+                    break;
                 var commands = input.Split(new string[] { " " }, StringSplitOptions.RemoveEmptyEntries);
 
                 if (commands.Length > 0)
@@ -51,8 +51,15 @@ namespace MIX
                             Environment.Exit(0);
                             break;
                         case "load":
-                            int w = LoadImage(commands[1]);
-                            Console.WriteLine(string.Format("Loaded {0} word(s). PC set to {1}", w, machine.PC));
+                            try
+                            {
+                                int w = LoadImage(commands[1]);
+                                Console.WriteLine(string.Format("Loaded {0} word(s). PC set to {1}", w, machine.PC));
+                            }
+                            catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+                            {
+                                Console.Error.WriteLine(e.Message);
+                            }
                             break;
                         case "loaddeck":
                             LoadDeck(commands[1]);
@@ -70,6 +77,11 @@ namespace MIX
                             Clear(commands.Skip(1).ToArray());
                             break;
                         case "step":
+                            if (machine.PC < 0 || machine.PC > 3999)
+                            {
+                                Console.Error.WriteLine(string.Format("No instruction at {0}", machine.PC));
+                                break;
+                            }
                             Console.WriteLine(string.Format("PC: {1} - Executing: {0}", GetDisassembly(machine.Memory[machine.PC]), machine.PC));
                             machine.Step();
                             if (verbose)
@@ -148,13 +160,21 @@ namespace MIX
         private void Redirect(string[] what)
         {
             int unitId = int.Parse(what[0]);
-            if (what[1] == "console" || what[1] == "stdout")
+            if (unitId < 0 || unitId > MIXMachine.PAPER_TAPE)
             {
-                machine.RedirectDevice(unitId, Console.OpenStandardOutput());
+                Console.Error.WriteLine(string.Format("There is no unit {0}.", unitId));
+                return;
             }
-            else if (what[1] == "stdout")
+
+            bool isBlockDevice = unitId <= MIXMachine.DISK8;
+            if (isBlockDevice && (what[1] == "console" || what[1] == "stdout"))
+                Console.Error.WriteLine("Tapes and disks can only be redirected to a file.");
+            else if (what[1] == "console" || what[1] == "stdout")
             {
-                machine.RedirectDevice(unitId, Console.OpenStandardInput());
+                if (unitId == MIXMachine.CARD_READER)
+                    machine.RedirectDevice(unitId, Console.OpenStandardInput());
+                else
+                    machine.RedirectDevice(unitId, Console.OpenStandardOutput());
             }
             else
             {
@@ -162,6 +182,8 @@ namespace MIX
                 FileStream fs;
                 if (unitId == MIXMachine.CARD_READER)
                     fs = new FileStream(what[1], FileMode.Open);
+                else if (isBlockDevice || unitId == MIXMachine.PAPER_TAPE)
+                    fs = new FileStream(what[1], FileMode.OpenOrCreate, FileAccess.ReadWrite);
                 else
                     fs = new FileStream(what[1], FileMode.Append);
                 machine.RedirectDevice(unitId, fs);
@@ -179,17 +201,15 @@ namespace MIX
 
         private int LoadImage(string dump)
         {
-            IFormatter formatter = new BinaryFormatter();
-            Stream stream = new FileStream(dump, FileMode.Open, FileAccess.Read, FileShare.Read);
-            MIXWord startLoc = (MIXWord)formatter.Deserialize(stream);
-            List<MemoryCell> data = (List<MemoryCell>)formatter.Deserialize(stream);
-            symbolTable = (Dictionary<string, MIXWord>)formatter.Deserialize(stream);
-            stream.Close();
+            BinaryImage image;
+            using (Stream stream = new FileStream(dump, FileMode.Open, FileAccess.Read, FileShare.Read))
+                image = BinaryImage.Read(stream);
 
-            machine.LoadImage(data);
-            machine.PC = startLoc;
+            symbolTable = image.Symbols;
+            machine.LoadImage(image.Cells);
+            machine.PC = image.StartLocation;
 
-            return data.Count;
+            return image.Cells.Count;
         }
 
         private void Clear(string[] what)
@@ -324,7 +344,7 @@ namespace MIX
                     }
                     break;
                 default:
-                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what));
+                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what[0]));
                     break;
             }
         }
@@ -425,41 +445,41 @@ namespace MIX
 
         private void Set(string[] what)
         {
+            if (what.Length == 0)
+            {
+                Console.Error.WriteLine("Missing parameter. Type 'help set' for the options.");
+                return;
+            }
+
+            // The value is the last parameter; a memory location comes before it.
+            MIXWord value = null;
+            int location = 0;
+            bool valueOk = what.Length >= 2 && MIXWord.TryParse(what[what.Length - 1], out value);
+            bool locationOk = what.Length >= 3 && int.TryParse(what[1], out location) && location >= 0 && location < machine.Memory.Length;
+
             switch (what[0])
             {
                 case "mem":
                 case "memory":
-                    machine.Memory[int.Parse(what[1])] = new MIXWord(int.Parse(what[2]));
+                    if (!locationOk || !valueOk)
+                        Console.Error.WriteLine("Usage: SET MEM {loc} {data}, with 0 <= loc < 4000 and data a signed number.");
+                    else
+                        machine.Memory[location] = value;
                     break;
                 case "ra":
-                    SetRegister(7, int.Parse(what[1]));
-                    break;
                 case "rx":
-                    SetRegister(8, int.Parse(what[1]));
-                    break;
                 case "rj":
-                    SetRegister(9, int.Parse(what[1]));
-                    break;
                 case "ri1":
-                    SetRegister(1, int.Parse(what[1]));
-                    break;
                 case "ri2":
-                    SetRegister(2, int.Parse(what[1]));
-                    break;
                 case "ri3":
-                    SetRegister(3, int.Parse(what[1]));
-                    break;
                 case "ri4":
-                    SetRegister(4, int.Parse(what[1]));
-                    break;
                 case "ri5":
-                    SetRegister(5, int.Parse(what[1]));
-                    break;
                 case "ri6":
-                    SetRegister(6, int.Parse(what[1]));
-                    break;
                 case "pc":
-                    SetRegister(12, int.Parse(what[1]));
+                    if (!valueOk)
+                        Console.Error.WriteLine("Usage: SET {register} {data}, with data a signed number.");
+                    else
+                        SetRegister(what[0], value);
                     break;
                 case "bp":
                 case "breakpoint":
@@ -469,31 +489,31 @@ namespace MIX
                         machine.AddBreakpoint(int.Parse(what[1]));
                     break;
                 default:
-                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what));
+                    Console.Error.WriteLine(string.Format("Unknown parameter: '{0}'", what[0]));
                     break;
             }
         }
 
-        private void SetRegister(int which, int value)
+        private void SetRegister(string which, MIXWord value)
         {
             switch (which)
             {
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                case 5:
-                case 6:
-                    machine.I[which - 1].Value = value;
+                case "ri1":
+                case "ri2":
+                case "ri3":
+                case "ri4":
+                case "ri5":
+                case "ri6":
+                    machine.I[which[2] - '1'].CopyFrom(value);
                     break;
 
-                case 7: machine.A.Value = value;
+                case "ra": machine.A.CopyFrom(value);
                     break;
-                case 8: machine.X.Value = value;
+                case "rx": machine.X.CopyFrom(value);
                     break;
-                case 9: machine.J.Value = value;
+                case "rj": machine.J.CopyFrom(value);
                     break;
-                case 12: machine.PC = value;
+                case "pc": machine.PC = value.Value;
                     break;
 
                 default:

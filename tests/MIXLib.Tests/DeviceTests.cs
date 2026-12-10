@@ -1,0 +1,233 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using MIXLib;
+using Xunit;
+using static MIXLib.Tests.Mix;
+
+namespace MIXLib.Tests
+{
+    /// <summary>Input and output (TAOCP Vol. 1, section 1.3.1): tapes, disks and the character devices.</summary>
+    public class DeviceTests
+    {
+        const int IOC = 35, IN = 36, OUT = 37;
+        const int Tape = 3, Disk = 8, CardReader = 16, Terminal = 19, PaperTape = 20;
+
+        readonly MIXMachine m = new MIXMachine();
+
+        void Fill(int at, int seed)
+        {
+            for (int i = 0; i < 100; i++)
+                m.Memory[at + i] = new MIXWord(i % 2 == 1 ? Sign.Negative : Sign.Positive, i == 1 ? 0 : seed + i);
+        }
+
+        bool Same(int a, int b) => Enumerable.Range(0, 100).All(i =>
+            m.Memory[a + i].Sign == m.Memory[b + i].Sign && m.Memory[a + i].UnsignedValue == m.Memory[b + i].UnsignedValue);
+
+        int Value(int a) => m.Memory[a].UnsignedValue;
+
+        static int Chars(params int[] codes) => codes.Select((c, i) => c << (6 * (4 - i))).Sum();
+
+        void Ioc(int n, int unit) => Execute(m, IOC, Math.Abs(n), unit, n < 0 ? -1 : 1);
+
+        [Fact]
+        public void EveryUnitIsInstalled()
+        {
+            for (int unit = 0; unit <= 20; unit++)
+                Assert.NotEqual("NOT INSTALLED", m.GetDeviceInfo(unit));
+        }
+
+        [Fact]
+        public void TapeKeepsSignsAndMinusZero()
+        {
+            Fill(1000, 7);
+            Execute(m, OUT, 1000, Tape);
+            Ioc(-1, Tape);
+            Execute(m, IN, 2000, Tape);
+            Assert.True(Same(1000, 2000));
+        }
+
+        // A read past what was written yields a block of +0 and still moves the tape on by a block.
+        [Fact]
+        public void ReadingBeyondTheWrittenPartMovesTheTapeOnABlock()
+        {
+            Execute(m, IN, 2000, Tape);
+            Fill(1000, 7);
+            Execute(m, OUT, 1000, Tape);
+            Ioc(0, Tape);
+            Execute(m, IN, 2100, Tape);
+            Assert.All(Enumerable.Range(0, 100), i => Assert.Equal(0, Value(2100 + i)));
+            Execute(m, IN, 2200, Tape);
+            Assert.True(Same(1000, 2200));
+        }
+
+        // A tape that holds anything but MIX words stops the machine and leaves memory as it was.
+        [Fact]
+        public void ATapeHoldingOtherBytesStopsTheMachine()
+        {
+            m.RedirectDevice(Tape, new MemoryStream(Enumerable.Repeat((byte)0xFF, 600).ToArray()));
+            m.Memory[2000] = Number(1, 77);
+            m.Memory[3999] = Word(1, 31, 40, 0, Tape, IN);   // IN 2000(3)
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(77, Value(2000));
+        }
+
+        [Fact]
+        public void TapeReadsOneBlockAtATime()
+        {
+            Fill(1000, 7); Fill(1100, 500000000);
+            Execute(m, OUT, 1000, Tape); Execute(m, OUT, 1100, Tape);
+            Ioc(0, Tape);
+            Execute(m, IN, 2000, Tape); Execute(m, IN, 2100, Tape);
+            Assert.True(Same(1000, 2000));
+            Assert.True(Same(1100, 2100));
+        }
+
+        [Fact]
+        public void TapeSkipsForwardAndBack()
+        {
+            Fill(1000, 7); Fill(1100, 500000000);
+            Execute(m, OUT, 1000, Tape); Execute(m, OUT, 1100, Tape);
+
+            Ioc(-9, Tape);
+            Execute(m, IN, 2000, Tape);
+            Assert.True(Same(1000, 2000), "skipping back stops at the beginning");
+
+            Ioc(0, Tape); Ioc(1, Tape);
+            Execute(m, IN, 2100, Tape);
+            Assert.True(Same(1100, 2100), "skipping forward");
+        }
+
+        [Fact]
+        public void TapePastTheEndReadsPlusZero()
+        {
+            Fill(2000, 9);
+            Execute(m, IN, 2000, Tape);
+            Assert.All(Enumerable.Range(2000, 100), a =>
+            {
+                Assert.Equal(0, Value(a));
+                Assert.Equal(Sign.Positive, m.Memory[a].Sign);
+            });
+        }
+
+        [Fact]
+        public void DiskBlocksAreAddressedByRegisterX()
+        {
+            Fill(1000, 7); Fill(1100, 500000000);
+            m.X.Value = 0; Execute(m, OUT, 1000, Disk);
+            m.X.Value = 1; Execute(m, OUT, 1100, Disk);
+            m.X.Value = 0; Execute(m, IN, 2000, Disk);
+            m.X.Value = 1; Execute(m, IN, 2100, Disk);
+            Assert.True(Same(1000, 2000));
+            Assert.True(Same(1100, 2100));
+        }
+
+        [Fact]
+        public void DiskIgnoresABlockNumberOutOfRange()
+        {
+            Fill(1000, 7); Fill(1100, 11);
+            m.X.Value = 0; Execute(m, OUT, 1000, Disk);
+            m.X.Value = -1; Execute(m, OUT, 1100, Disk);
+            m.X.Value = 100000; Execute(m, OUT, 1100, Disk);
+            m.X.Value = 0; Execute(m, IN, 2000, Disk);
+            Assert.True(Same(1000, 2000));
+        }
+
+        void Deck(string text) => m.RedirectDevice(CardReader, new MemoryStream(Encoding.UTF8.GetBytes(text)));
+
+        [Fact]
+        public void ALongCardIsCutAtEightyColumns()
+        {
+            Deck(new string('A', 95) + "\n");
+            m.Memory[1016].Value = 5;
+            Execute(m, IN, 1000, CardReader);
+            Assert.NotEqual(0, Value(1015));
+            Assert.Equal(5, Value(1016));
+        }
+
+        [Fact]
+        public void AShortCardIsPaddedWithBlanks()
+        {
+            Deck("AB\n");
+            Execute(m, IN, 1000, CardReader);
+            Assert.Equal(Chars(1, 2, 0, 0, 0), Value(1000));
+        }
+
+        [Fact]
+        public void AnUnknownCharacterIsReadAsABlank()
+        {
+            Deck("A#A\n");
+            Execute(m, IN, 1000, CardReader);
+            Assert.Equal(Chars(1, 0, 1, 0, 0), Value(1000));
+        }
+
+        [Fact]
+        public void LowerCaseIsReadAsUpperCase()
+        {
+            Deck("ab\n");
+            Execute(m, IN, 1000, CardReader);
+            Assert.Equal(Chars(1, 2, 0, 0, 0), Value(1000));
+        }
+
+        [Fact]
+        public void PaperTapeWithNoStoreDoesNotThrow()
+        {
+            Execute(m, OUT, 1000, PaperTape);
+            Execute(m, IN, 1000, PaperTape);
+        }
+
+        [Fact]
+        public void PaperTapeReadsBackWhatWasWritten()
+        {
+            var file = Path.GetTempFileName();
+            try
+            {
+                m.RedirectDevice(PaperTape, new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite));
+                m.Memory[1100].Value = Chars(1, 2, 3, 4, 5);
+                m.Memory[1200].Value = Chars(6, 7, 8, 9, 10);
+                m.Memory[1300].Value = Chars(11, 12, 13, 14, 15);
+
+                Execute(m, OUT, 1100, PaperTape); Execute(m, OUT, 1200, PaperTape);
+                Ioc(0, PaperTape);
+                Execute(m, IN, 2000, PaperTape); Execute(m, IN, 2100, PaperTape);
+                Assert.Equal(Value(1100), Value(2000));
+                Assert.Equal(Value(1200), Value(2100));
+
+                // Writing after reading appends to the tape.
+                Ioc(0, PaperTape);
+                Execute(m, IN, 2000, PaperTape);
+                Execute(m, OUT, 1300, PaperTape);
+                Execute(m, IN, 2100, PaperTape); Execute(m, IN, 2200, PaperTape);
+                Assert.Equal(Value(1200), Value(2100));
+                Assert.Equal(Value(1300), Value(2200));
+            }
+            finally
+            {
+                m.RedirectDevice(PaperTape, null);
+                File.Delete(file);
+            }
+        }
+
+        [Fact]
+        public void TheTerminalReadsOneLineAtATime()
+        {
+            var stdin = Console.In;
+            try
+            {
+                Console.SetIn(new StringReader("AB\nBA\n"));
+                Execute(m, IN, 2300, Terminal);
+                Execute(m, IN, 2400, Terminal);
+                Assert.Equal(Chars(1, 2, 0, 0, 0), Value(2300));
+                Assert.Equal(Chars(2, 1, 0, 0, 0), Value(2400));
+            }
+            finally
+            {
+                Console.SetIn(stdin);
+            }
+        }
+    }
+}

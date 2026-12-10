@@ -3,9 +3,6 @@ using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Formatters.Binary;
-
 using MIXLib;
 using MIXLib.Util;
 using MIXLib.Parser;
@@ -24,7 +21,8 @@ namespace MIXAsm
         public string OutputFile { get; private set; }
         public Format OutputFormat { get; set; }
         public IPrettyPrinter PrettyPrinter { get; set; }
-        private readonly Parser parser;
+        private readonly string source;
+        private Parser parser;
 
         public string ListingFile { get; set; }
         public bool MakeSymbolTable { get; set; }
@@ -51,8 +49,8 @@ namespace MIXAsm
             OutputFile = outputFile;
             PrettyPrinter = new PlainTextPrinter();
 
-            TextReader reader = new StreamReader(InputFile);
-            this.parser = new Parser(reader);
+            // Read the source at once, so the file is not left open.
+            source = File.ReadAllText(InputFile);
         }
 
         public MIXAssembler(string inputFile, string outputFile) : this(inputFile, outputFile, Format.Binary) { }
@@ -61,8 +59,12 @@ namespace MIXAsm
 
         public MIXAssembler(string inputFile) : this(inputFile, null, Format.Binary) { }
 
+        /// <summary>The source is punched-card MIXAL (fixed columns) rather than the terminal format.</summary>
+        public bool CardFormat { get; set; }
+
         public int Assemble()
         {
+            parser = new Parser(new StringReader(CardFormat ? MIXLib.Parser.CardFormat.Convert(source) : source));
             parser.ParseProgram();
 
             if (Errors.Count() == 0)
@@ -78,8 +80,8 @@ namespace MIXAsm
                 return 0;
         }
 
-        public IEnumerable<ErrorInfo> Errors { get { return parser.Errors; } }
-        public IEnumerable<ErrorInfo> Warnings { get { return parser.Warnings; } }
+        public IEnumerable<ErrorInfo> Errors { get { return parser?.Errors ?? Enumerable.Empty<ErrorInfo>(); } }
+        public IEnumerable<ErrorInfo> Warnings { get { return parser?.Warnings ?? Enumerable.Empty<ErrorInfo>(); } }
 
         private void AssembleCards()
         {
@@ -92,6 +94,10 @@ namespace MIXAsm
             // Write out the loading routine
             writer.WriteLine(" O O6 Z O6    I C O4 0 EH A  F F CF 0  E   EU 0 IH G BB   EJ  CA. Z EU   EH E BA");
             writer.WriteLine("   EU 2A-H S BB  C U 1AEH 2AEN V  E  CLU  ABG Z EH E BB J B. A  9               ");
+
+            // The loading routine on the first two cards works in the low end of memory.
+            if (parser.Assembly.Any(c => c.Location <= 100))
+                Console.Error.WriteLine("Warning: words at location 100 or below may be overwritten while the deck is loading.");
 
             byte remainder = (byte)(parser.Assembly.Count() % 7);
             string comment = Path.GetFileNameWithoutExtension(InputFile).PadRight(5).Substring(0, 5).ToUpper();
@@ -117,11 +123,11 @@ namespace MIXAsm
                 outp = comment + chunk.Count + string.Format("{0:0000}", chunk.First().Location);
                 foreach (var cell in chunk)
                 {
-                    int v = cell.Contents.Value;
+                    int v = cell.Contents.UnsignedValue;
 
-                    if (v < 0)
+                    if (cell.Contents.Sign == Sign.Negative)
                     {
-                        outp += Math.Abs(v).ToString().PadLeft(10, '0');
+                        outp += v.ToString().PadLeft(10, '0');
                         // Replace the last digit with the appropriate code
                         byte c = MIXMachine.CHAR_TABLE[outp[outp.Length - 1]];
                         outp = outp.Substring(0, outp.Length - 1);
@@ -142,16 +148,19 @@ namespace MIXAsm
 
         private void AssembleBinary()
         {
-            IFormatter formatter = new BinaryFormatter();
             Stream stream;
             if (string.IsNullOrEmpty(OutputFile))
                 stream = Console.OpenStandardOutput();
             else
                 stream = new FileStream(OutputFile, FileMode.Create, FileAccess.Write, FileShare.None);
 
-            formatter.Serialize(stream, parser.StartLoc);
-            formatter.Serialize(stream, parser.Assembly);
-            formatter.Serialize(stream, parser.SymbolTable);
+            var image = new BinaryImage
+            {
+                StartLocation = parser.StartLoc,
+                Cells = parser.Assembly.ToList(),
+                Symbols = parser.SymbolTable
+            };
+            image.Write(stream);
             stream.Close();
         }
 

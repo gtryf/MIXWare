@@ -2,7 +2,6 @@
 
 namespace MIXLib
 {
-    [Serializable]
     public struct MemoryCell
     {
         public int SourceLocation { get; set; }

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
-using System.Threading;
+using System.Text;
 
 namespace MIXLib
 {
@@ -40,7 +40,7 @@ namespace MIXLib
         /// <summary>
         /// The device's block size in MIX words
         /// </summary>
-        protected byte BlockSize { get; private set; }
+        public byte BlockSize { get; private set; }
         /// <summary>
         /// The MIX machine this device is attached to
         /// </summary>
@@ -80,6 +80,28 @@ namespace MIXLib
             return result;
         }
 
+        // Stores one line of input as a block: cut or padded to the block size,
+        // with a blank in place of any character that MIX does not have.
+        protected void ReadCharacters(string line, int M)
+        {
+            line = line.PadRight(BlockSize * 5);
+
+            for (int j = 0; j < BlockSize; j++)
+            {
+                MIXWord w = new MIXWord();
+                for (byte i = 1; i < 6; i++)
+                {
+                    char c = line[j * 5 + i - 1];
+                    if (MIXMachine.CHAR_TABLE.TryGetValue(char.ToUpperInvariant(c), out var code))
+                        w[i] = code;
+                    else
+                        Console.Error.WriteLine(string.Format("{0}: '{1}' is not a MIX character, read as a blank.", Name, c));
+                }
+
+                Machine.Memory[M + j] = w;
+            }
+        }
+
         public override string ToString()
         {
             string result = "";
@@ -95,23 +117,11 @@ namespace MIXLib
             return string.Format(result);
         }
 
-        public void Out(int M)
-        {
-            Thread t = new Thread(OutProc);
-            t.Start(M);
-        }
+        public void Out(int M) => OutProc(M);
 
-        public void In(int M)
-        {
-            Thread t = new Thread(InProc);
-            t.Start(M);
-        }
+        public void In(int M) => InProc(M);
 
-        public void IOC(int M)
-        {
-            Thread t = new Thread(IOCProc);
-            t.Start(M);
-        }
+        public void IOC(int M) => IOCProc(M);
 
         protected abstract void OutProc(object M);
         protected abstract void InProc(object M);
@@ -120,11 +130,64 @@ namespace MIXLib
 
     #endregion
 
-    #region Tapes
+    #region Tapes and Disks
 
-    public class Tape : MIXDevice
+    /// <summary>
+    /// A device that transfers whole words in blocks. The backing store holds six bytes
+    /// per word: the sign, followed by the five bytes of the word.
+    /// </summary>
+    public abstract class BlockDevice : MIXDevice
     {
-        public Tape(MIXMachine machine, Stream store) : base(machine, "TAPE", store, 100) { }
+        private const int WORD_BYTES = 6;
+
+        protected BlockDevice(MIXMachine machine, string name, Stream store) : base(machine, name, store, 100) { }
+
+        protected long BlockBytes => BlockSize * WORD_BYTES;
+
+        protected void WriteBlock(int M)
+        {
+            for (int i = 0; i < BlockSize; i++)
+            {
+                byte[] buffer = Machine.Memory[M + i].ToByteArray();
+                Store.Write(buffer, 0, buffer.Length);
+            }
+            Store.Flush();
+        }
+
+        // Anything that was never written reads as +0.
+        protected void ReadBlock(int M)
+        {
+            byte[] block = new byte[BlockBytes];
+            long start = Store.CanSeek ? Store.Position : 0;
+            Store.ReadAtLeast(block, block.Length, false);
+
+            // A short read still moves the store on by a whole block.
+            if (Store.CanSeek)
+                Store.Position = start + BlockBytes;
+
+            // The block holds a sign byte of 0 or 1 and five bytes below 64 for each word.
+            var words = new MIXWord[BlockSize];
+            byte[] buffer = new byte[WORD_BYTES];
+            for (int i = 0; i < BlockSize; i++)
+            {
+                Array.Copy(block, i * WORD_BYTES, buffer, 0, WORD_BYTES);
+                if (buffer[0] > 1 || buffer.Skip(1).Any(b => b > 63))
+                {
+                    Console.Error.WriteLine(string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
+                    Machine.Running = false;
+                    return;
+                }
+                words[i] = MIXWord.FromByteArray(buffer);
+            }
+
+            for (int i = 0; i < BlockSize; i++)
+                Machine.Memory[M + i].CopyFrom(words[i]);
+        }
+    }
+
+    public class Tape : BlockDevice
+    {
+        public Tape(MIXMachine machine, Stream store) : base(machine, "TAPE", store) { }
 
         protected override void OutProc(object data)
         {
@@ -133,16 +196,7 @@ namespace MIXLib
                 Ready = false;
 
                 if (Store != null)
-                {
-                    int M = (int)data;
-
-                    for (int i = 0; i < BlockSize; i++)
-                    {
-                        byte[] buffer = Machine.Memory[M + i].ToByteArray();
-                        foreach (var b in buffer)
-                            Store.WriteByte(b);
-                    }
-                }
+                    WriteBlock((int)data);
 
                 Ready = true;
             }
@@ -155,26 +209,7 @@ namespace MIXLib
                 Ready = false;
 
                 if (Store != null)
-                {
-                    int M = (int)data;
-
-                    for (int i = 0; i < BlockSize; i++)
-                    {
-                        byte[] buffer = new byte[6];
-                        using (MemoryStream ms = new MemoryStream())
-                        {
-                            int read;
-                            read = Store.Read(buffer, 0, 6);
-                            while (read > 0)
-                            {
-                                ms.Write(buffer, 0, read);
-                                read = Store.Read(buffer, 0, 6);
-                            }
-                            MIXWord w = MIXWord.FromByteArray(ms.ToArray());
-                            Machine.Memory[M + i].Value = w.Value;
-                        }
-                    }
-                }
+                    ReadBlock((int)data);
 
                 Ready = true;
             }
@@ -190,11 +225,9 @@ namespace MIXLib
                 {
                     int M = (int)data;
                     if (M == 0)
-                        Store.Seek(0, SeekOrigin.Begin);
-                    else if (M < 0)
-                        Store.Seek(-(M * BlockSize * 6), SeekOrigin.Current);
+                        Store.Position = 0;
                     else
-                        Store.Seek(M * BlockSize * 6, SeekOrigin.Current);
+                        Store.Position = Math.Max(0, Store.Position + M * BlockBytes);
                 }
 
                 Ready = true;
@@ -202,13 +235,31 @@ namespace MIXLib
         }
     }
 
-    #endregion
-
-    #region Disks
-
-    public class Disk : MIXDevice
+    public class Disk : BlockDevice
     {
-        public Disk(MIXMachine machine, Stream store) : base(machine, "DISK", store, 100) { }
+        /// <summary>
+        /// Number of blocks on a disk unit
+        /// </summary>
+        public const int Capacity = 4096;
+
+        public Disk(MIXMachine machine, Stream store) : base(machine, "DISK", store) { }
+
+        // The block to work on is given by rX.
+        private bool Position()
+        {
+            if (Store == null)
+                return false;
+
+            int block = Machine.X.Value;
+            if (block < 0 || block >= Capacity)
+            {
+                Console.Error.WriteLine(string.Format("{0}: there is no block {1}.", Name, block));
+                return false;
+            }
+
+            Store.Position = block * BlockBytes;
+            return true;
+        }
 
         protected override void OutProc(object data)
         {
@@ -216,18 +267,8 @@ namespace MIXLib
             {
                 Ready = false;
 
-                if (Store != null)
-                {
-                    int M = (int)data;
-                    Store.Seek(Machine.X * BlockSize, SeekOrigin.Begin);
-
-                    for (int i = 0; i < BlockSize; i++)
-                    {
-                        byte[] buffer = Machine.Memory[M + i].ToByteArray();
-                        foreach (var b in buffer)
-                            Store.WriteByte(b);
-                    }
-                }
+                if (Position())
+                    WriteBlock((int)data);
 
                 Ready = true;
             }
@@ -239,28 +280,8 @@ namespace MIXLib
             {
                 Ready = false;
 
-                if (Store != null)
-                {
-                    int M = (int)data;
-                    Store.Seek(Machine.X * BlockSize, SeekOrigin.Begin);
-
-                    for (int i = 0; i < BlockSize; i++)
-                    {
-                        byte[] buffer = new byte[6];
-                        using (MemoryStream ms = new MemoryStream())
-                        {
-                            int read;
-                            read = Store.Read(buffer, 0, 6);
-                            while (read > 0)
-                            {
-                                ms.Write(buffer, 0, read);
-                                read = Store.Read(buffer, 0, 6);
-                            }
-                            MIXWord w = MIXWord.FromByteArray(ms.ToArray());
-                            Machine.Memory[M + i].Value = w.Value;
-                        }
-                    }
-                }
+                if (Position())
+                    ReadBlock((int)data);
 
                 Ready = true;
             }
@@ -272,12 +293,8 @@ namespace MIXLib
             {
                 Ready = false;
 
-                if (Store != null)
-                {
-                    int M = (int)data;
-                    if (M == 0)
-                        Store.Seek(Machine.X * BlockSize, SeekOrigin.Begin);
-                }
+                if ((int)data == 0)
+                    Position();
 
                 Ready = true;
             }
@@ -314,34 +331,8 @@ namespace MIXLib
 
                 if (Store != null)
                 {
-                    int M = (int)data;
-
                     if (storeReader.Peek() != -1)
-                    {
-                        string inp = storeReader.ReadLine().PadRight(BlockSize * 5);
-
-                        // Break the input string into chunks of 5.
-                        // Should be BlockSize chunks.
-                        var chunks = inp
-                            .Select((x, i) => new { Index = i, Value = x })
-                            .GroupBy(x => x.Index / 5)
-                            .Select(x => x.Select(v => v.Value).ToList())
-                            .ToList();
-
-                        int j = 0;
-                        foreach (var curr in chunks)
-                        {
-                            MIXWord w = new MIXWord();
-                            w[1] = MIXMachine.CHAR_TABLE[curr[0]];
-                            w[2] = MIXMachine.CHAR_TABLE[curr[1]];
-                            w[3] = MIXMachine.CHAR_TABLE[curr[2]];
-                            w[4] = MIXMachine.CHAR_TABLE[curr[3]];
-                            w[5] = MIXMachine.CHAR_TABLE[curr[4]];
-
-                            Machine.Memory[M + j] = w;
-                            j++;
-                        }
-                    }
+                        ReadCharacters(storeReader.ReadLine(), (int)data);
                 }
 
                 Ready = true;
@@ -370,7 +361,8 @@ namespace MIXLib
                 if (Store != null)
                 {
                     int M = (int)data;
-                    Store.Seek(0, SeekOrigin.End);
+                    if (Store.CanSeek)
+                        Store.Seek(0, SeekOrigin.End);
 
                     for (int j = 0; j < BlockSize; j++)
                     {
@@ -502,33 +494,9 @@ namespace MIXLib
 
                 int M = (int)data;
 
-                StreamReader storeReader = new StreamReader(Console.OpenStandardInput());
-                if (storeReader.Peek() != -1)
-                {
-                    string inp = storeReader.ReadLine().PadRight(BlockSize * 5).Substring(0, BlockSize * 5);
-
-                    // Break the input string into chunks of 5.
-                    // Should be BlockSize chunks.
-                    var chunks = inp
-                        .Select((x, i) => new { Index = i, Value = x })
-                        .GroupBy(x => x.Index / 5)
-                        .Select(x => x.Select(v => v.Value).ToList())
-                        .ToList();
-
-                    int j = 0;
-                    foreach (var curr in chunks)
-                    {
-                        MIXWord w = new MIXWord();
-                        w[1] = MIXMachine.CHAR_TABLE[curr[0]];
-                        w[2] = MIXMachine.CHAR_TABLE[curr[1]];
-                        w[3] = MIXMachine.CHAR_TABLE[curr[2]];
-                        w[4] = MIXMachine.CHAR_TABLE[curr[3]];
-                        w[5] = MIXMachine.CHAR_TABLE[curr[4]];
-
-                        Machine.Memory[M + j] = w;
-                        j++;
-                    }
-                }
+                string line = Console.In.ReadLine();
+                if (line != null)
+                    ReadCharacters(line, M);
 
                 Ready = true;
             }
@@ -548,22 +516,33 @@ namespace MIXLib
     {
         public PaperTape(MIXMachine machine, Stream store) : base(machine, "PAPER_TAPE", store, 14) { }
 
+        // Where the next input line starts. Output always goes to the end of the tape.
+        private long readPosition;
+
+        protected override void StoreChanged() => readPosition = 0;
+
         protected override void OutProc(object data)
         {
             lock (this)
             {
                 Ready = false;
 
-                int M = (int)data;
-
-                StreamWriter writer = new StreamWriter(Store);
-                for (int j = 0; j < BlockSize; j++)
+                if (Store != null)
                 {
-                    string outp = MIXWordToString(Machine.Memory[M + j]);
-                    writer.Write(outp);
+                    int M = (int)data;
+
+                    if (Store.CanSeek)
+                        Store.Seek(0, SeekOrigin.End);
+
+                    StreamWriter writer = new StreamWriter(Store);
+                    for (int j = 0; j < BlockSize; j++)
+                    {
+                        string outp = MIXWordToString(Machine.Memory[M + j]);
+                        writer.Write(outp);
+                    }
+                    writer.WriteLine();
+                    writer.Flush();
                 }
-                writer.WriteLine();
-                writer.Flush();
 
                 Ready = true;
             }
@@ -575,38 +554,38 @@ namespace MIXLib
             {
                 Ready = false;
 
-                int M = (int)data;
-
-                StreamReader storeReader = new StreamReader(Store);
-                if (storeReader.Peek() != -1)
+                if (Store != null && Store.CanRead)
                 {
-                    string inp = storeReader.ReadLine().PadRight(BlockSize * 5).Substring(0, BlockSize * 5);
-
-                    // Break the input string into chunks of 5.
-                    // Should be BlockSize chunks.
-                    var chunks = inp
-                        .Select((x, i) => new { Index = i, Value = x })
-                        .GroupBy(x => x.Index / 5)
-                        .Select(x => x.Select(v => v.Value).ToList())
-                        .ToList();
-
-                    int j = 0;
-                    foreach (var curr in chunks)
-                    {
-                        MIXWord w = new MIXWord();
-                        w[1] = MIXMachine.CHAR_TABLE[curr[0]];
-                        w[2] = MIXMachine.CHAR_TABLE[curr[1]];
-                        w[3] = MIXMachine.CHAR_TABLE[curr[2]];
-                        w[4] = MIXMachine.CHAR_TABLE[curr[3]];
-                        w[5] = MIXMachine.CHAR_TABLE[curr[4]];
-
-                        Machine.Memory[M + j] = w;
-                        j++;
-                    }
+                    string line = ReadLine();
+                    if (line != null)
+                        ReadCharacters(line, (int)data);
                 }
 
                 Ready = true;
             }
+        }
+
+        // Reads byte by byte, so that nothing is buffered past the end of the line.
+        private string ReadLine()
+        {
+            if (Store.CanSeek)
+                Store.Position = readPosition;
+
+            var bytes = new MemoryStream();
+            int b = Store.ReadByte();
+            if (b == -1)
+                return null;
+
+            while (b != -1 && b != '\n')
+            {
+                bytes.WriteByte((byte)b);
+                b = Store.ReadByte();
+            }
+
+            if (Store.CanSeek)
+                readPosition = Store.Position;
+
+            return Encoding.UTF8.GetString(bytes.ToArray()).TrimStart('\uFEFF').TrimEnd('\r');
         }
 
         protected override void IOCProc(object data)
@@ -615,12 +594,8 @@ namespace MIXLib
             {
                 Ready = false;
 
-                if (Store != null)
-                {
-                    int M = (int)data;
-                    if (M == 0)
-                        Store.Seek(0, SeekOrigin.Begin);
-                }
+                if ((int)data == 0)
+                    readPosition = 0;
 
                 Ready = true;
             }

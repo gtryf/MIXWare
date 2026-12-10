@@ -4,7 +4,6 @@ using System.Linq;
 
 namespace MIXLib
 {
-    [Serializable]
     public enum Sign
     {
         Positive,
@@ -24,7 +23,6 @@ namespace MIXLib
      * 
      * We choose (by convention) that 1 stands for negative while 0 stands for positive.
      */
-    [Serializable]
     public class MIXWord
     {
         #region Constants
@@ -319,7 +317,74 @@ namespace MIXLib
 
         public MIXWord(MIXWord w)
         {
-            Value = w.Value;
+            data = w.data;
+        }
+
+        public MIXWord(Sign sign, int magnitude)
+        {
+            UnsignedValue = magnitude;
+            Sign = sign;
+        }
+
+        #endregion
+
+        #region Sign-preserving access
+
+        public void CopyFrom(MIXWord w) => data = w.data;
+
+        // Reads a signed decimal number; "-0" gives minus zero.
+        public static bool TryParse(string text, out MIXWord word)
+        {
+            word = null;
+            if (string.IsNullOrEmpty(text))
+                return false;
+
+            var sign = Sign.Positive;
+            if (text[0] == '-' || text[0] == '+')
+            {
+                sign = text[0] == '-' ? Sign.Negative : Sign.Positive;
+                text = text.Substring(1);
+            }
+
+            if (text.Length == 0 || !text.All(char.IsDigit) || !long.TryParse(text, out long magnitude) || magnitude > MaxValue)
+                return false;
+
+            word = new MIXWord(sign, (int)magnitude);
+            return true;
+        }
+
+        // The field (L:R), with f = 8L + R, shifted to the right. The sign is
+        // taken only if the field includes it; otherwise it is +.
+        public MIXWord Field(int f)
+        {
+            byte l = (byte)(f / 8), r = (byte)(f % 8);
+            Sign sign = l == 0 ? Sign : Sign.Positive;
+            if (l == 0) l = 1;
+
+            return new MIXWord(sign, r == 0 ? 0 : this[l, r]);
+        }
+
+        // Stores the rightmost bytes of source into the field f, as STA does.
+        public void StoreField(MIXWord source, int f)
+        {
+            byte l = (byte)(f / 8), r = (byte)(f % 8);
+            if (l == 0)
+            {
+                Sign = source.Sign;
+                l = 1;
+            }
+
+            if (r >= l)
+                this[l, r] = source[(byte)(5 - (r - l)), 5];
+        }
+
+        // Sets the result of an addition; a zero result keeps the current sign.
+        public void SetSum(int sum)
+        {
+            if (sum == 0)
+                UnsignedValue = 0;
+            else
+                Value = sum;
         }
 
         #endregion
@@ -334,7 +399,7 @@ namespace MIXLib
 
 		public static implicit operator MIXWord(byte b) => new MIXWord(b);
 
-		public static explicit operator MIXWord(int i) => new MIXWord((byte)i);
+		public static explicit operator MIXWord(int i) => new MIXWord(i);
 
         #endregion
 
@@ -342,7 +407,8 @@ namespace MIXLib
 
 		public static MIXWord operator +(MIXWord w) => new MIXWord(w);
 
-		public static MIXWord operator -(MIXWord w) => new MIXWord(-w.Value);
+		public static MIXWord operator -(MIXWord w)
+		    => new MIXWord(w.Sign == Sign.Positive ? Sign.Negative : Sign.Positive, w.UnsignedValue);
 
 		public static MIXWord operator ++(MIXWord w) => new MIXWord(w + 1);
 
@@ -353,10 +419,18 @@ namespace MIXLib
         #region Binary Operators
 
         public static MIXWord operator +(MIXWord w1, MIXWord w2)
-		    => new MIXWord(w1.Value + w2.Value);
+        {
+            var result = new MIXWord(w1);
+            result.SetSum(w1.Value + w2.Value);
+            return result;
+        }
 
         public static MIXWord operator -(MIXWord w1, MIXWord w2)
-		    => new MIXWord(w1.Value - w2.Value);
+        {
+            var result = new MIXWord(w1);
+            result.SetSum(w1.Value - w2.Value);
+            return result;
+        }
 
         #endregion
 
