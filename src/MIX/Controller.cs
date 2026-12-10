@@ -27,6 +27,8 @@ namespace MIX
                 // Get next command
                 Console.Write("> ");
                 input = Console.ReadLine();
+                if (input == null)
+                    break;
                 var commands = input.Split(new string[] { " " }, StringSplitOptions.RemoveEmptyEntries);
 
                 if (commands.Length > 0)
@@ -54,7 +56,7 @@ namespace MIX
                                 int w = LoadImage(commands[1]);
                                 Console.WriteLine(string.Format("Loaded {0} word(s). PC set to {1}", w, machine.PC));
                             }
-                            catch (InvalidDataException e)
+                            catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
                             {
                                 Console.Error.WriteLine(e.Message);
                             }
@@ -75,6 +77,11 @@ namespace MIX
                             Clear(commands.Skip(1).ToArray());
                             break;
                         case "step":
+                            if (machine.PC < 0 || machine.PC > 3999)
+                            {
+                                Console.Error.WriteLine(string.Format("No instruction at {0}", machine.PC));
+                                break;
+                            }
                             Console.WriteLine(string.Format("PC: {1} - Executing: {0}", GetDisassembly(machine.Memory[machine.PC]), machine.PC));
                             machine.Step();
                             if (verbose)
