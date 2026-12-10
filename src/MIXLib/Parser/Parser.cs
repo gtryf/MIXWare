@@ -444,8 +444,23 @@ namespace MIXLib.Parser
                             Column = tokStream.First().ColumnNumber,
                             Text = "LINE: Multiple appearances of the END directive."
                         });
+                    var endColumn = tokStream.First().ColumnNumber;
                     tokStream = tokStream.Skip(1);
+
+                    // The label on END denotes the location after the words still to be inserted,
+                    // END's own operand included.
+                    if (!string.IsNullOrEmpty(lblText))
+                        symbolTable[lblText] = new MIXWord(locCounter + futureRefs
+                            .Select(fr => fr.Symbol).Where(s => !symbolTable.ContainsKey(s)).Distinct().Count());
+
                     StartLoc = WordValue();
+                    if (StartLoc.Value < 0 || StartLoc.Value > 3999)
+                        errors.Add(new ErrorInfo
+                        {
+                            Line = LineNumber,
+                            Column = endColumn,
+                            Text = "LINE: The start location " + StartLoc.Value + " is outside memory."
+                        });
                     insertionPoint = locCounter;
                     if (!string.IsNullOrEmpty(lblText))
                         endLabel = lblText;
@@ -544,6 +559,7 @@ namespace MIXLib.Parser
             {
                 MIXWord word = new MIXWord();
                 word[0, 2] = symbolTable[fr.Symbol];
+                word.Sign = symbolTable[fr.Symbol].Sign;
                 word[3] = fr.Index;
                 word[4] = fr.Field;
                 word[5] = fr.OpCode;

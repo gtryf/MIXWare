@@ -170,6 +170,21 @@ namespace MIXLib.Tests
         public void AReferenceToTheEndLabelFollowsTheInsertedWords() =>
             Assert.Equal(3, At(Assemble(" LDA =5=\n JMP B\nB END 0\n"), 1)[0, 2]);
 
+        // The label on END counts the inserted words in END's own operand too.
+        [Fact]
+        public void TheEndLabelInTheEndOperandFollowsTheInsertedWords() =>
+            Assert.Equal(0, Assemble(" LDA =5=\nB END B-2\n").StartLoc.Value);
+
+        [Theory]
+        [InlineData(" END -1")]
+        [InlineData(" END 4000")]
+        public void TheStartLocationMustBeInMemory(string source) =>
+            Assert.NotEmpty(Assemble(source + "\n").Errors);
+
+        [Fact]
+        public void AFutureReferenceKeepsMinusZero() =>
+            Assert.Equal("-", SignOf(At(Assemble(" ENTA Z\nZ EQU -0\n END 0\n"), 0)));
+
         // Rules 11(f) and 13: an undefined symbol becomes a CON 0 inserted before END.
         [Fact]
         public void UndefinedSymbolsAreInsertedBeforeEnd() =>
