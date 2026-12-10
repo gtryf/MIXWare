@@ -99,6 +99,7 @@ namespace MIXAsm
                     foreach (var e in assembler.Errors)
                         Console.Error.WriteLine(string.Format("Error at {0},{1}: {2}", e.Line, e.Column, e.Text));
                     Console.Error.WriteLine("Assembly did not complete due to errors.");
+                    Environment.ExitCode = 1;
                 }
                 else
                 {

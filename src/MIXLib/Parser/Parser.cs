@@ -125,7 +125,15 @@ namespace MIXLib.Parser
                     return symbolTable[symbName];
             }
             else if (tok.Type == TokenType.NUMBER)
-                return new MIXWord(int.Parse(tok.Text));
+            {
+                int number = int.Parse(tok.Text);
+                if (number > MIXWord.MaxValue)
+                {
+                    errors.Add(new ErrorInfo { Text = "ATOM: The number " + number + " does not fit a word", Line = LineNumber, Column = tok.ColumnNumber });
+                    return 0;
+                }
+                return new MIXWord(number);
+            }
             else if (tok.Type == TokenType.STAR)
                 return new MIXWord(locCounter);
             else
@@ -405,6 +413,16 @@ namespace MIXLib.Parser
                     InstructionInfo instr = instrList.First();
                     tokStream = tokStream.Skip(1);
                     MIXWord a = Address(); MIXWord index = Index(); MIXWord f = Field(); if (f == -1) f = instr.DefaultField;
+                    string unfit =
+                        a != null && a.UnsignedValue > 4095 ? "The address " + a.Value + " does not fit two bytes" :
+                        index.Value < 0 || index.Value > 63 ? "The index " + index.Value + " does not fit a byte" :
+                        f.Value < 0 || f.Value > 63 ? "The field " + f.Value + " does not fit a byte" : null;
+                    if (unfit != null)
+                    {
+                        errors.Add(new ErrorInfo { Column = 0, Line = LineNumber, Text = "LINE: " + unfit + "." });
+                        locCounter++;
+                        break;
+                    }
                     MIXWord word = new MIXWord();
                     if (a != null)
                     {
@@ -531,6 +549,15 @@ namespace MIXLib.Parser
                         Text = "PROGRAM: Line ended unexpectedly"
                     });
                 }
+                catch (KeyNotFoundException)
+                {
+                    errors.Add(new ErrorInfo
+                    {
+                        Column = 0,
+                        Line = LineNumber,
+                        Text = "LINE: A character that is not in the MIX character set."
+                    });
+                }
                 finally
                 {
                     LineNumber++;
@@ -547,6 +574,18 @@ namespace MIXLib.Parser
 
             // Fix the future references
             MakeFutureRefs();
+
+            // Every word must be in memory: ORIG, the program itself and the inserted words.
+            if (assembly.Any(c => c.Location < 0 || c.Location > 3999))
+            {
+                var outside = assembly.First(c => c.Location < 0 || c.Location > 3999);
+                errors.Add(new ErrorInfo
+                {
+                    Column = 0,
+                    Line = outside.SourceLocation,
+                    Text = "PROGRAM: A word is placed at location " + outside.Location + ", outside memory."
+                });
+            }
         }
 
         private void MakeFutureRefs()
@@ -577,6 +616,17 @@ namespace MIXLib.Parser
 
             foreach (var fr in futureRefs)
             {
+                if (symbolTable[fr.Symbol].UnsignedValue > 4095)
+                {
+                    errors.Add(new ErrorInfo
+                    {
+                        Column = 0,
+                        Line = fr.SourceLocation,
+                        Text = "LINE: The address " + symbolTable[fr.Symbol].Value + " does not fit two bytes."
+                    });
+                    continue;
+                }
+
                 MIXWord word = new MIXWord();
                 word[0, 2] = symbolTable[fr.Symbol];
                 word.Sign = symbolTable[fr.Symbol].Sign;

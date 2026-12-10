@@ -181,6 +181,34 @@ namespace MIXLib.Tests
         public void TheStartLocationMustBeInMemory(string source) =>
             Assert.NotEmpty(Assemble(source + "\n").Errors);
 
+        // Operands that do not fit are errors with a line number, never exceptions.
+        [Theory]
+        [InlineData(" LDA 5000")]
+        [InlineData(" LDA -5000")]
+        [InlineData(" LDA 0,64")]
+        [InlineData(" LDA 0,-1")]
+        [InlineData(" LDA 0(64)")]
+        [InlineData(" CON 1073741824")]
+        [InlineData("X EQU 100000\n LDA X")]
+        [InlineData(" LDA X\nX EQU 100000")]
+        [InlineData(" ALF  hello")]
+        [InlineData(" ALF")]
+        public void AnOperandThatDoesNotFitIsAnError(string source) =>
+            Assert.NotEmpty(Assemble(source + "\n END 0\n").Errors);
+
+        // Every word of the program is in memory: ORIG, the program itself and the inserted words.
+        [Theory]
+        [InlineData(" ORIG 4000\n NOP")]
+        [InlineData(" ORIG -1\n NOP")]
+        [InlineData(" LDA =5=\n ORIG 3999\n NOP")]
+        [InlineData(" ORIG 3999\n NOP\n NOP")]
+        public void AWordOutsideMemoryIsAnError(string source) =>
+            Assert.NotEmpty(Assemble(source + "\n END 0\n").Errors);
+
+        [Fact]
+        public void TheLastLocationIsInMemory() =>
+            Assert.Empty(Assemble(" ORIG 3999\n NOP\n END 3999\n").Errors);
+
         // A field of a W-value is (L:R) with 0 <= L <= R <= 5.
         [Theory]
         [InlineData(" CON 1(2:1)")]
