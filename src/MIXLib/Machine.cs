@@ -271,19 +271,17 @@ namespace MIXLib
                 var instr = ilist.ElementAt(0);
                 int at = PC, j = J.Value;
                 bool overflow = Overflow;
+                jumpTaken = false;
                 instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
 
                 // The next instruction must be in memory too. A jump taken to a place outside
                 // 0 to 3999 is undone (jumps change only PC, rJ and the overflow toggle) and
                 // the machine stops at the jump. Any other instruction in location 3999, a
                 // jump not taken included, has taken effect; the machine stops with PC at
-                // 4000, as after HLT there. JMP and JSJ always jump; the others jumped to
-                // 4000 from 3999 if rJ shows it.
+                // 4000, as after HLT there.
                 if (PC < 0 || PC > 3999)
                 {
-                    int c = w[5];
-                    bool taken = PC != at + 1 || J.Value != j || (c == 39 && w[4] <= 1);
-                    if (taken && (c == 34 || (c >= 38 && c <= 47)))
+                    if (jumpTaken)
                     {
                         Console.Error.WriteLine(string.Format("Jump to {0} out of range at {1:0000}", PC, at));
                         PC = at;
@@ -309,6 +307,15 @@ namespace MIXLib
         #region Registers
 
         public int PC { get; set; }
+
+        // Set by a jump that takes its jump, so that Step can tell it from one that goes on.
+        private bool jumpTaken;
+
+        private void Jump(int M)
+        {
+            jumpTaken = true;
+            PC = M;
+        }
 
         public MIXWord A { get; private set; }
         public MIXWord X { get; private set; }
@@ -1233,12 +1240,12 @@ namespace MIXLib
                         int M = a + (i > 0 ? I[i - 1].Value : 0);
                         J.Value = PC + 1;
 
-                        PC = M;
+                        Jump(M);
                     }),
                 new MIXInstruction("JSJ",
                     (a, i, f) =>
                     {
-                        PC = a + (i > 0 ? I[i - 1].Value : 0);
+                        Jump(a + (i > 0 ? I[i - 1].Value : 0));
                     }),
                 new MIXInstruction("JOV",
                     (a, i, f) =>
@@ -1248,7 +1255,7 @@ namespace MIXLib
                         {
                             Overflow = false;
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1260,7 +1267,7 @@ namespace MIXLib
                         if (!Overflow)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                         {
@@ -1275,7 +1282,7 @@ namespace MIXLib
                         if (CI == Comparison.LESS)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1287,7 +1294,7 @@ namespace MIXLib
                         if (CI == Comparison.GREATER)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1299,7 +1306,7 @@ namespace MIXLib
                         if (CI == Comparison.EQUAL)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1311,7 +1318,7 @@ namespace MIXLib
                         if (CI != Comparison.LESS)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1323,7 +1330,7 @@ namespace MIXLib
                         if (CI != Comparison.EQUAL)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1335,7 +1342,7 @@ namespace MIXLib
                         if (CI != Comparison.GREATER)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1347,7 +1354,7 @@ namespace MIXLib
                         if (A.Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1359,7 +1366,7 @@ namespace MIXLib
                         if (A.Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1371,7 +1378,7 @@ namespace MIXLib
                         if (A.Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1383,7 +1390,7 @@ namespace MIXLib
                         if (A.Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1395,7 +1402,7 @@ namespace MIXLib
                         if (A.Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1407,7 +1414,7 @@ namespace MIXLib
                         if (A.Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1419,7 +1426,7 @@ namespace MIXLib
                         if (X.Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1431,7 +1438,7 @@ namespace MIXLib
                         if (X.Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1443,7 +1450,7 @@ namespace MIXLib
                         if (X.Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1455,7 +1462,7 @@ namespace MIXLib
                         if (X.Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1467,7 +1474,7 @@ namespace MIXLib
                         if (X.Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1479,7 +1486,7 @@ namespace MIXLib
                         if (X.Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1492,7 +1499,7 @@ namespace MIXLib
                         if (I[0].Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1504,7 +1511,7 @@ namespace MIXLib
                         if (I[0].Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1516,7 +1523,7 @@ namespace MIXLib
                         if (I[0].Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1528,7 +1535,7 @@ namespace MIXLib
                         if (I[0].Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1540,7 +1547,7 @@ namespace MIXLib
                         if (I[0].Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1552,7 +1559,7 @@ namespace MIXLib
                         if (I[0].Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1564,7 +1571,7 @@ namespace MIXLib
                         if (I[1].Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1576,7 +1583,7 @@ namespace MIXLib
                         if (I[1].Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1588,7 +1595,7 @@ namespace MIXLib
                         if (I[1].Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1600,7 +1607,7 @@ namespace MIXLib
                         if (I[1].Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1612,7 +1619,7 @@ namespace MIXLib
                         if (I[1].Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1624,7 +1631,7 @@ namespace MIXLib
                         if (I[1].Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1636,7 +1643,7 @@ namespace MIXLib
                         if (I[2].Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1648,7 +1655,7 @@ namespace MIXLib
                         if (I[2].Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1660,7 +1667,7 @@ namespace MIXLib
                         if (I[2].Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1672,7 +1679,7 @@ namespace MIXLib
                         if (I[2].Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1684,7 +1691,7 @@ namespace MIXLib
                         if (I[2].Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1696,7 +1703,7 @@ namespace MIXLib
                         if (I[2].Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1708,7 +1715,7 @@ namespace MIXLib
                         if (I[3].Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1720,7 +1727,7 @@ namespace MIXLib
                         if (I[3].Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1732,7 +1739,7 @@ namespace MIXLib
                         if (I[3].Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1744,7 +1751,7 @@ namespace MIXLib
                         if (I[3].Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1756,7 +1763,7 @@ namespace MIXLib
                         if (I[3].Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1768,7 +1775,7 @@ namespace MIXLib
                         if (I[3].Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1780,7 +1787,7 @@ namespace MIXLib
                         if (I[4].Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1792,7 +1799,7 @@ namespace MIXLib
                         if (I[4].Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1804,7 +1811,7 @@ namespace MIXLib
                         if (I[4].Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1816,7 +1823,7 @@ namespace MIXLib
                         if (I[4].Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1828,7 +1835,7 @@ namespace MIXLib
                         if (I[4].Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1840,7 +1847,7 @@ namespace MIXLib
                         if (I[4].Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1852,7 +1859,7 @@ namespace MIXLib
                         if (I[5].Value < 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1864,7 +1871,7 @@ namespace MIXLib
                         if (I[5].Value == 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1876,7 +1883,7 @@ namespace MIXLib
                         if (I[5].Value > 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1888,7 +1895,7 @@ namespace MIXLib
                         if (I[5].Value >= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1900,7 +1907,7 @@ namespace MIXLib
                         if (I[5].Value <= 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -1912,7 +1919,7 @@ namespace MIXLib
                         if (I[5].Value != 0)
                         {
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -2073,7 +2080,7 @@ namespace MIXLib
                         {
                             int M = a + (i > 0 ? I[i - 1].Value : 0);
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;
@@ -2085,7 +2092,7 @@ namespace MIXLib
                         {
                             int M = a + (i > 0 ? I[i - 1].Value : 0);
                             J.Value = PC + 1;
-                            PC = M;
+                            Jump(M);
                         }
                         else
                             PC++;

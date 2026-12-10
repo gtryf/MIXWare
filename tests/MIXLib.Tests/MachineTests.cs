@@ -411,6 +411,23 @@ namespace MIXLib.Tests
             Assert.Equal(0, m.J.Value);
         }
 
+        // rJ is 4000 after a jump from 3999, so a jump taken to 4000 can leave it as it was.
+        [Fact]
+        public void AJumpTakenOutsideMemoryIsUndoneEvenWhenRJDoesNotChange()
+        {
+            var m = Run(" ADD 2000", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); });
+            Assert.True(m.Overflow);
+            m.J.Value = 4000;
+            m.Memory[3999] = Word(1, 62, 32, 0, 2, 39);   // JOV 4000 with the toggle on: taken
+            m.PC = 3999;
+            m.Running = true;
+            m.Step();
+            Assert.False(m.Running);
+            Assert.Equal(3999, m.PC);
+            Assert.True(m.Overflow);
+            Assert.Equal(4000, m.J.Value);
+        }
+
         [Fact]
         public void JBusNotTakenInTheLastLocationCompletes()
         {
