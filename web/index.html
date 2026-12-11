@@ -3,55 +3,88 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>MIX Playground</title>
+    <link rel="icon" type="image/svg+xml" href="/mix-mark.svg" />
   </head>
   <body>
     <header class="top">
-      <h1>MIX Playground</h1>
-      <div class="programs" id="programs">
-        <label>Program <select data-program-select></select></label>
-        <span class="storage-label" data-storage-label></span>
-        <button type="button" data-program-new>New</button>
-        <button type="button" data-program-save-as>Save a copy</button>
-        <button type="button" data-program-rename>Rename</button>
-        <button type="button" data-program-delete>Delete</button>
-        <button type="button" data-share>Copy link</button>
-        <button type="button" data-open-folder hidden>Open folder</button>
-        <button type="button" data-use-browser hidden>Use browser storage</button>
-        <span class="save-state" data-save-state aria-live="polite"></span>
-        <form class="inline-dialog" data-name-form hidden>
-          <label><span data-name-title>Name</span> <input type="text" autocomplete="off" spellcheck="false" maxlength="80" /></label>
-          <button type="submit">OK</button>
-          <button type="button" data-name-cancel>Cancel</button>
-          <span class="error" data-name-error role="alert"></span>
-        </form>
-        <div class="inline-dialog" data-confirm role="group" aria-label="Confirm delete" hidden>
-          Delete <span data-confirm-name></span>?
-          <button type="button" data-confirm-yes>Delete</button>
-          <button type="button" data-confirm-no>Cancel</button>
-        </div>
-        <div class="inline-dialog share-result" data-share-result hidden>
-          <input type="text" readonly aria-label="Share link" />
-          <span data-share-note role="status"></span>
+      <div class="bar">
+        <h1 class="brand">
+          <span class="brand-mark">
+            <svg class="scroll" viewBox="0 0 64 28" aria-hidden="true"><use href="#mix-scroll" /></svg>
+            <span class="brand-name">MIX</span>
+            <svg class="scroll flip" viewBox="0 0 64 28" aria-hidden="true"><use href="#mix-scroll" /></svg>
+          </span>
+          <span class="brand-sub">Playground</span>
+        </h1>
+        <div class="programs" id="programs">
+          <label class="picker">
+            <span class="picker-label">Program</span>
+            <select data-program-select></select>
+          </label>
+          <span class="storage-label" data-storage-label></span>
+          <div class="quiet-group" role="group" aria-label="Program">
+            <button type="button" class="quiet" data-program-new>New</button>
+            <button type="button" class="quiet" data-program-save-as>Save a copy</button>
+            <button type="button" class="quiet" data-program-rename>Rename</button>
+            <button type="button" class="quiet" data-program-delete>Delete</button>
+            <button type="button" class="quiet" data-share>Copy link</button>
+            <button type="button" class="quiet" data-open-folder hidden>Open folder</button>
+            <button type="button" class="quiet" data-use-browser hidden>Use browser storage</button>
+          </div>
+          <span class="save-state" data-save-state aria-live="polite"></span>
+          <form class="inline-dialog" data-name-form hidden>
+            <label><span data-name-title>Name</span> <input type="text" autocomplete="off" spellcheck="false" maxlength="80" /></label>
+            <button type="submit" class="primary small">OK</button>
+            <button type="button" class="quiet" data-name-cancel>Cancel</button>
+            <span class="error" data-name-error role="alert"></span>
+          </form>
+          <div class="inline-dialog" data-confirm role="group" aria-label="Confirm delete" hidden>
+            <span>Delete <strong data-confirm-name></strong>?</span>
+            <button type="button" class="danger small" data-confirm-yes>Delete</button>
+            <button type="button" class="quiet" data-confirm-no>Cancel</button>
+          </div>
+          <div class="inline-dialog share-result" data-share-result hidden>
+            <input type="text" readonly aria-label="Share link" />
+            <span data-share-note role="status"></span>
+          </div>
         </div>
       </div>
-      <div class="toolbar" role="toolbar" aria-label="Machine">
-        <button type="button" data-action="assemble">Assemble</button>
-        <button type="button" data-action="run" title="Ctrl+Enter">Run</button>
-        <button type="button" data-action="run-to-end" title="Run, ignoring breakpoints">Run to end</button>
-        <button type="button" data-action="step" title="Ctrl+Shift+Enter">Step</button>
-        <button type="button" data-action="stop" title="Escape">Stop</button>
-        <button type="button" data-action="reset">Reset</button>
-      </div>
-      <div class="status" id="status">
-        <span data-status-text role="status" aria-live="polite">Starting the engine…</span>
-        <span data-status-time hidden>
-          <span data-time-value title="Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138)."></span>
-          <details class="time-note">
-            <summary>what is counted</summary>
-            Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138).
-          </details>
-        </span>
+      <div class="controls">
+        <div class="toolbar" role="toolbar" aria-label="Machine">
+          <button type="button" class="tool" data-action="assemble" title="Assemble the source">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 1.5 8 5 13M11 3l3.5 5-3.5 5M9.5 2.5l-3 11" /></svg>Assemble
+          </button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" class="tool run" data-action="run" title="Run, stopping at breakpoints (Ctrl+Enter)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 2.5v11l9-5.5z" /></svg>Run<kbd aria-hidden="true">Ctrl ↵</kbd>
+          </button>
+          <button type="button" class="tool" data-action="step" title="One instruction (Ctrl+Shift+Enter)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 10a5.5 5.5 0 0 1 10.4-2.5M13.5 3.5v4h-4" /><circle class="fill" cx="8" cy="13" r="1.6" /></svg>Step<kbd aria-hidden="true">⇧ ↵</kbd>
+          </button>
+          <button type="button" class="tool" data-action="run-to-end" title="Run, ignoring breakpoints">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M2.5 2.5v11l8-5.5z" /><path d="M13 2.5v11" /></svg>Run to end
+          </button>
+          <button type="button" class="tool stop" data-action="stop" title="Stop the machine (Escape)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect class="fill" x="3" y="3" width="10" height="10" rx="1.5" /></svg>Stop
+          </button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" class="tool" data-action="reset" title="A fresh machine">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.5 2v3.5H6" /></svg>Reset
+          </button>
+        </div>
+        <div class="status" id="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" data-status-text role="status" aria-live="polite">Starting the engine…</span>
+          <span class="status-time" data-status-time hidden>
+            <span data-time-value title="Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138)."></span>
+            <details class="time-note">
+              <summary><span aria-hidden="true">?</span><span class="visually-hidden">What is counted</span></summary>
+              <p>Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138).</p>
+            </details>
+          </span>
+        </div>
       </div>
       <div class="visually-hidden" aria-live="polite" id="announce"></div>
     </header>
@@ -59,56 +92,77 @@
       <section class="source" aria-label="Source">
         <div id="editor"></div>
         <details class="deck" id="deck" open>
-          <summary>Card deck <span class="unit">unit 16 · 80 columns a card</span> <span class="unit" data-deck-count></span></summary>
+          <summary>
+            <span class="deck-title">Card deck</span>
+            <span class="unit">unit 16 · 80 columns a card</span>
+            <span class="chip" data-deck-count></span>
+          </summary>
           <div data-deck-editor></div>
           <p class="deck-position" data-deck-position aria-live="off"></p>
         </details>
       </section>
       <div class="panels">
+        <section class="panel registers" id="registers" aria-labelledby="registers-title">
+          <h2 id="registers-title">Registers</h2>
+          <table>
+            <caption class="visually-hidden">Sign, bytes and value; changed since the previous stop are marked</caption>
+            <tbody></tbody>
+          </table>
+          <p class="panel-empty" data-registers-empty>The machine appears here after the first step or run.</p>
+        </section>
         <section class="panel printer" id="printer" aria-labelledby="printer-title">
           <h2 id="printer-title">Line printer <span class="unit">unit 18</span></h2>
           <div class="paper empty" data-paper tabindex="0" role="region" aria-label="Printer output"></div>
         </section>
-        <section class="panel terminal" id="terminal" aria-labelledby="terminal-title">
-          <h2 id="terminal-title">Terminal <span class="unit">unit 19</span></h2>
-          <pre class="device-text" data-terminal-output></pre>
-          <form data-terminal-form hidden>
-            <label for="terminal-input">The program is waiting for a line (at most 70 characters):</label>
-            <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" />
-            <button type="submit">Send</button>
-          </form>
-        </section>
-        <section class="panel registers" id="registers" aria-labelledby="registers-title">
-          <h2 id="registers-title">Registers</h2>
-          <table>
-            <caption class="visually-hidden">Sign, bytes and value; changed since the previous stop are outlined</caption>
-            <tbody></tbody>
-          </table>
-        </section>
         <section class="panel memory" id="memory" aria-labelledby="memory-title">
-          <h2 id="memory-title">Memory</h2>
+          <h2 id="memory-title">Memory <span class="unit">4000 words</span></h2>
           <label class="follow"><input type="checkbox" data-follow-pc checked /> Follow PC</label>
           <div class="mem-head" aria-hidden="true"><span>Loc</span><span>Word</span><span>Value</span><span>Instruction</span></div>
           <div class="mem-viewport" data-memory-viewport tabindex="0" role="table" aria-label="Memory, locations 0 to 3999">
             <div class="mem-rows" data-memory-rows role="rowgroup"></div>
           </div>
         </section>
-        <section class="panel devices" id="devices" aria-labelledby="devices-title">
-          <h2 id="devices-title">Other devices</h2>
-          <h3>Card punch <span class="unit">unit 17</span></h3>
-          <pre class="device-text" data-punch></pre>
-          <h3>Paper tape <span class="unit">unit 20</span></h3>
-          <pre class="device-text" data-paper-tape></pre>
-          <h3>Tapes and disks</h3>
-          <p><label>Unit <select data-block-unit></select></label> <button type="button" data-show-contents>Show contents</button></p>
-          <pre class="device-text" data-block-dump></pre>
+        <section class="panel terminal" id="terminal" aria-labelledby="terminal-title">
+          <h2 id="terminal-title">Terminal <span class="unit">unit 19</span></h2>
+          <pre class="device-text screen" data-terminal-output></pre>
+          <form data-terminal-form hidden>
+            <label for="terminal-input">The program is waiting for a line (at most 70 characters):</label>
+            <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="primary small">Send</button>
+          </form>
         </section>
         <section class="panel messages" id="messages" aria-labelledby="messages-title">
           <h2 id="messages-title">Messages</h2>
           <ol class="device-text"></ol>
         </section>
+        <section class="panel devices" id="devices" aria-labelledby="devices-title">
+          <h2 id="devices-title">Other devices</h2>
+          <div class="device-grid">
+            <div>
+              <h3>Card punch <span class="unit">unit 17</span></h3>
+              <pre class="device-text" data-punch></pre>
+            </div>
+            <div>
+              <h3>Paper tape <span class="unit">unit 20</span></h3>
+              <pre class="device-text" data-paper-tape></pre>
+            </div>
+          </div>
+          <h3>Tapes and disks</h3>
+          <p class="block-pick"><label>Unit <select data-block-unit></select></label> <button type="button" class="quiet" data-show-contents>Show contents</button></p>
+          <pre class="device-text" data-block-dump></pre>
+        </section>
       </div>
     </main>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="mix-scroll" viewBox="0 0 64 28">
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path stroke-width="2.4" d="M62 14C52 14 46 6 36 6C24 6 14 9 9 15C5 20 8 25 14 24C19 23 20 16 15 15C12 14.5 11 18 13.5 19" />
+          <path stroke-width="1.6" d="M62 14C54 15 50 22 42 22C36 22 33 18 36 15C38 13 41 15 40 17" />
+          <path stroke-width="1.6" d="M36 6C33 3 28 2 25 4C23 5.5 24 8 26 7.5" />
+          <circle cx="62" cy="14" r="1.8" fill="currentColor" stroke="none" />
+        </g>
+      </symbol>
+    </svg>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -68,13 +68,14 @@ const highlight = HighlightStyle.define([
 ]);
 
 const surface = EditorView.theme({
-  '&': { color: 'var(--fg)', backgroundColor: 'var(--panel)' },
+  '&': { color: 'var(--fg)', backgroundColor: 'var(--surface)' },
   '.cm-content': { caretColor: 'var(--fg)' },
   '.cm-cursor': { borderLeftColor: 'var(--fg)' },
   '.cm-gutters': { backgroundColor: 'var(--gutter)', color: 'var(--muted)', borderRight: '1px solid var(--line)' },
   '.cm-activeLine': { backgroundColor: 'var(--active-line)' },
   '.cm-activeLineGutter': { backgroundColor: 'var(--active-line)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'var(--selection)' },
+  // As specific as CodeMirror's own rule, which paints a fixed light colour whatever the theme.
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'var(--selection)' },
 });
 
 // Error marks belong to the text they were made for: any edit clears them.

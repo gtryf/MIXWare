@@ -34,13 +34,16 @@ const pastColumn80 = ViewPlugin.fromClass(
 );
 
 const theme = EditorView.theme({
-  '&': { color: 'var(--fg)', backgroundColor: 'var(--panel)', maxHeight: '12rem' },
+  '&': { color: 'var(--fg)', backgroundColor: 'var(--surface)', maxHeight: '12rem' },
   '.cm-scroller': { fontFamily: 'var(--mono)', overflow: 'auto' },
   // The ruler: a thin line after column 80 of the text.
   '.cm-content': {
     caretColor: 'var(--fg)',
     backgroundImage: 'linear-gradient(to right, transparent calc(80ch + 6px), var(--line) calc(80ch + 6px), var(--line) calc(80ch + 7px), transparent calc(80ch + 7px))',
   },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--fg)' },
+  // As specific as CodeMirror's own rule, which paints a fixed light colour whatever the theme.
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'var(--selection)' },
   '.cm-gutters': { backgroundColor: 'var(--gutter)', color: 'var(--muted)', borderRight: '1px solid var(--line)' },
   '.cm-past-card': { backgroundColor: 'var(--past-card)', textDecoration: 'line-through' },
 });

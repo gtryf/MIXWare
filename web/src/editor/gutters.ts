@@ -253,11 +253,13 @@ const theme = EditorView.baseTheme({
     width: '0.8em', height: '0.8em', padding: 0, border: '1px solid transparent', borderRadius: '50%',
     background: 'transparent', cursor: 'pointer',
   },
-  '.cm-gutterElement:hover .cm-bp': { borderColor: '#c0392b' },
-  '.cm-bp.cm-bp-set': { background: '#c0392b', borderColor: '#c0392b' },
-  '.cm-pc-marker': { color: '#1a7f37', fontSize: '0.85em' },
-  '.cm-pc-line': { backgroundColor: 'rgba(26, 127, 55, 0.12)' },
-  '.cm-count-gutter .cm-gutterElement': { textAlign: 'right', padding: '0 6px 0 14px', fontVariantNumeric: 'tabular-nums' },
+  '.cm-gutterElement:hover .cm-bp': { borderColor: 'var(--bp, #c0392b)' },
+  '.cm-bp.cm-bp-set': { background: 'var(--bp, #c0392b)', borderColor: 'var(--bp, #c0392b)', boxShadow: '0 0 0 2px var(--surface, transparent)' },
+  '.cm-pc-marker': { color: 'var(--ok, #1a7f37)', fontSize: '0.85em' },
+  '.cm-pc-line': { backgroundColor: 'var(--pc-row, rgba(26, 127, 55, 0.12))', boxShadow: 'inset 3px 0 0 var(--ok, #1a7f37)' },
+  '.cm-count-gutter .cm-gutterElement': {
+    textAlign: 'right', padding: '0 10px 0 12px', fontVariantNumeric: 'tabular-nums', fontSize: '0.82em', color: 'var(--muted)',
+  },
   '.cm-count-stale': { opacity: 0.4 },
 });
 

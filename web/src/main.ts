@@ -11,6 +11,12 @@ import { bindTerminal, renderTerminal } from './ui/terminal';
 import { bindKeys, bindToolbar, renderToolbar } from './ui/toolbar';
 import { createDeck } from './ui/deck';
 import { deckInputs, Programs } from './ui/programs';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import '@fontsource/rye/latin-400.css';
 import './styles.css';
 
 const status = document.querySelector<HTMLElement>('#status')!;
