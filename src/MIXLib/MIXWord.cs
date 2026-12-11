@@ -32,52 +32,22 @@ namespace MIXLib
 
         #endregion
 
-        #region Constants (as properties)
+        #region Masks
 
-        static MIXWord()
-        {
-            // BYTE_ZERO
-            BYTE_ZERO = "";
-            for (int i = 0; i < BYTE_SIZE; i++)
-                BYTE_ZERO += "0";
+        // The five bytes take the low 30 bits; the sign is bit 30.
+        private const int ALL_ONE = (1 << (WORD_SIZE * BYTE_SIZE)) - 1;
+        private const int SIGN_POS = 1 << (WORD_SIZE * BYTE_SIZE);
+        private const int MINUS_MASK = SIGN_POS;
+        private const int PLUS_MASK = ALL_ONE;
 
-            // BYTE_ONE
-            BYTE_ONE = "";
-            for (int i = 0; i < BYTE_SIZE; i++)
-                BYTE_ONE += "1";
+        // Every bit a word can hold: the sign and the five bytes.
+        private const int WORD_BITS = SIGN_POS | ALL_ONE;
 
-            // ALL_ZERO
-            ALL_ZERO = "";
-            for (int i = 0; i < WORD_SIZE; i++)
-                ALL_ZERO += BYTE_ZERO;
+        // The bits of bytes l to r (1 <= l <= r <= 5).
+        private static int FieldMask(int l, int r) =>
+            ((1 << (BYTE_SIZE * (r - l + 1))) - 1) << (BYTE_SIZE * (WORD_SIZE - r));
 
-            // BYTE_ONE
-            ALL_ONE = "";
-            for (int i = 0; i < WORD_SIZE; i++)
-                ALL_ONE += BYTE_ONE;
-
-            SIGN_POS = MINUS_MASK = Convert.ToInt32("1" + ALL_ZERO, 2);
-            PLUS_MASK = Convert.ToInt32("0" + ALL_ONE, 2);
-        }
-
-        private static string BYTE_ZERO;
-        private static string BYTE_ONE;
-
-        private static string ALL_ZERO;
-        private static string ALL_ONE;
-
-        private static int SIGN_POS;
-        private static int PLUS_MASK;
-        private static int MINUS_MASK;
-
-        public static int MaxValue
-        {
-            get
-            {
-                string one = "111111";
-                return Convert.ToInt32(one + one + one + one + one, 2);
-            }
-        }
+        public static int MaxValue => ALL_ONE;
 
         #endregion
 
@@ -108,13 +78,13 @@ namespace MIXLib
         #region Managing the whole of the value
         public int UnsignedValue
         {
-			get => data & Convert.ToInt32(ALL_ONE, 2);
+			get => data & ALL_ONE;
             set
             {
-                if (value > Convert.ToInt32(ALL_ONE, 2))
+                if (value > ALL_ONE)
                     throw new Exception("Value too large to fit in word.");
 
-                data &= Convert.ToInt32("1" + ALL_ZERO, 2);
+                data &= SIGN_POS;
                 data |= value;
             }
         }
@@ -145,9 +115,7 @@ namespace MIXLib
                 if (index == 0)
                     return Sign == Sign.Positive ? 0 : 1;
 
-                string strBitmask = BYTE_ONE + Enumerable.Repeat(BYTE_ZERO, (WORD_SIZE - index)).Aggregate("", (x, y) => x + y);
-                int bitmask = Convert.ToInt32(strBitmask, 2);
-                return (data & bitmask) >> ((WORD_SIZE - index) * BYTE_SIZE);
+                return (data & FieldMask(index, index)) >> ((WORD_SIZE - index) * BYTE_SIZE);
             }
             set
             {
@@ -165,28 +133,7 @@ namespace MIXLib
                 }
                 else
                 {
-                    byte leftCount = (byte)(index - 1);
-                    byte rightCount = (byte)(WORD_SIZE - index);
-
-                    int bitmaskClear = Convert.ToInt32(
-                        "1" + // Sign
-                        Enumerable.Repeat(BYTE_ONE, leftCount).Aggregate("", (x, y) => x + y) +
-                        BYTE_ZERO +
-                        Enumerable.Repeat(BYTE_ONE, rightCount).Aggregate("", (x, y) => x + y),
-                        2);
-
-                    string valString = Convert.ToString(Math.Abs(value), 2);
-                    valString = Enumerable.Repeat("0", BYTE_SIZE - valString.Length).Aggregate("", (x, y) => x + y) + valString;
-
-                    int bitmaskSet = Convert.ToInt32(
-                        "0" +
-                        Enumerable.Repeat(BYTE_ZERO, leftCount).Aggregate("", (x, y) => x + y) +
-                        valString +
-                        Enumerable.Repeat(BYTE_ZERO, rightCount).Aggregate("", (x, y) => x + y),
-                        2);
-
-                    data &= bitmaskClear;
-                    data |= bitmaskSet;
+                    SetBits(index, index, value);
                 }
             }
         }
@@ -219,17 +166,7 @@ namespace MIXLib
                     useSign = true;
                 }
 
-                byte leftCount = (byte)(l - 1);
-                byte midCount = (byte)(1 + (r - l));
-                byte rightCount = (byte)(WORD_SIZE - r);
-
-                int bitmask = Convert.ToInt32(
-                    Enumerable.Repeat(BYTE_ZERO, leftCount).Aggregate("", (x, y) => x + y) +
-                    Enumerable.Repeat(BYTE_ONE, midCount).Aggregate("", (x, y) => x + y) +
-                    Enumerable.Repeat(BYTE_ZERO, rightCount).Aggregate("", (x, y) => x + y),
-                    2);
-
-                int result = (data & bitmask) >> (rightCount * BYTE_SIZE);
+                int result = (data & FieldMask(l, r)) >> ((WORD_SIZE - r) * BYTE_SIZE);
 
                 if (useSign && Sign == Sign.Negative)
                     return -result;
@@ -265,29 +202,7 @@ namespace MIXLib
                     useSign = true;
                 }
 
-                byte leftCount = (byte)(l - 1);
-                byte midCount = (byte)(1 + (r - l));
-                byte rightCount = (byte)(WORD_SIZE - r);
-
-                int bitmaskClear = Convert.ToInt32(
-                    "1" + // Sign
-                    Enumerable.Repeat(BYTE_ONE, leftCount).Aggregate("", (x, y) => x + y) +
-                    Enumerable.Repeat(BYTE_ZERO, midCount).Aggregate("", (x, y) => x + y) +
-                    Enumerable.Repeat(BYTE_ONE, rightCount).Aggregate("", (x, y) => x + y),
-                    2);
-
-                string valString = Convert.ToString(Math.Abs(value), 2);
-                valString = Enumerable.Repeat("0", BYTE_SIZE * midCount - valString.Length).Aggregate("", (x, y) => x + y) + valString;
-
-                int bitmaskSet = Convert.ToInt32(
-                    "0" + // Sign
-                    Enumerable.Repeat(BYTE_ZERO, leftCount).Aggregate("", (x, y) => x + y) +
-                    valString +
-                    Enumerable.Repeat(BYTE_ZERO, rightCount).Aggregate("", (x, y) => x + y),
-                    2);
-
-                data &= bitmaskClear;
-                data |= bitmaskSet;
+                SetBits(l, r, value);
 
                 if (useSign)
                 {
@@ -296,6 +211,18 @@ namespace MIXLib
                     Sign = value < 0 ? Sign.Negative : Sign.Positive;
                 }
             }
+        }
+
+        // Puts the magnitude of value into bytes l to r (1 <= l <= r <= 5), leaving the sign
+        // and the other bytes alone. A magnitude that does not fit the field is refused.
+        private void SetBits(int l, int r, int value)
+        {
+            int magnitude = Math.Abs(value);
+            if (magnitude >> (BYTE_SIZE * (r - l + 1)) != 0)
+                throw new ArgumentOutOfRangeException(nameof(value), string.Format("{0} does not fit in bytes {1} to {2}.", value, l, r));
+
+            data &= WORD_BITS & ~FieldMask(l, r);
+            data |= magnitude << (BYTE_SIZE * (WORD_SIZE - r));
         }
 
         #endregion
