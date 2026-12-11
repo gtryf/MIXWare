@@ -173,7 +173,10 @@ namespace MIXLib
                 Array.Copy(block, i * WORD_BYTES, buffer, 0, WORD_BYTES);
                 if (buffer[0] > 1 || buffer.Skip(1).Any(b => b > 63))
                 {
-                    Machine.Stop(StopReason.Fault, string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
+                    // Nothing is read: the store goes back to the block and the IN stays to be executed.
+                    if (Store.CanSeek)
+                        Store.Position = start;
+                    Machine.StopAtCurrentInstruction(StopReason.Fault, string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
                     return;
                 }
                 words[i] = MIXWord.FromByteArray(buffer);
@@ -328,11 +331,11 @@ namespace MIXLib
             {
                 Ready = false;
 
-                if (Store != null)
-                {
-                    if (storeReader.Peek() != -1)
-                        ReadCharacters(storeReader.ReadLine(), (int)data);
-                }
+                // With no card left, nothing is read and the machine stops at the IN.
+                if (Store != null && storeReader.Peek() != -1)
+                    ReadCharacters(storeReader.ReadLine(), (int)data);
+                else
+                    Machine.StopAtCurrentInstruction(StopReason.Fault, "CARD_READER: no more cards");
 
                 Ready = true;
             }

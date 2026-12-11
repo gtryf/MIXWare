@@ -74,6 +74,26 @@ namespace MIXLib.Tests
             m.Step();
             Assert.False(m.Running);
             Assert.Equal(77, Value(2000));
+            Assert.Equal(3999, m.PC);
+            Assert.Equal(StopReason.Fault, m.LastStop);
+        }
+
+        // The tape does not move on past a block it could not read: the IN, run again, reads that block.
+        [Fact]
+        public void AnUnreadableBlockLeavesTheTapeWhereItWas()
+        {
+            m.Messages = new StringWriter();
+            byte[] second = Enumerable.Range(0, 600).Select(i => (byte)(i % 6 == 5 ? 9 : 0)).ToArray();
+            byte[] tape = Enumerable.Repeat((byte)0xFF, 600).Concat(second).ToArray();
+            m.RedirectDevice(Tape, new MemoryStream(tape));
+            Execute(m, IN, 2000, Tape);
+            Assert.Equal("TAPE: the block holds bytes that are not a MIX word.", m.LastStopMessage);
+            Assert.Equal(0, m.ExecutionTime);
+
+            Array.Clear(tape, 0, 600);
+            m.Step();
+            Assert.Equal(1, m.ExecutionTime);
+            Assert.Equal(0, Value(2000));
         }
 
         [Fact]
@@ -171,6 +191,30 @@ namespace MIXLib.Tests
             Deck("ab\n");
             Execute(m, IN, 1000, CardReader);
             Assert.Equal(Chars(1, 2, 0, 0, 0), Value(1000));
+        }
+
+        [Fact]
+        public void ReadingPastTheLastCardStopsAtTheIn()
+        {
+            m.Messages = new StringWriter();
+            m.RedirectDevice(CardReader, new MemoryStream(Encoding.ASCII.GetBytes("A\n")));
+            m.Memory[0] = Word(1, 31, 16, 0, CardReader, IN);   // IN 2000(16)
+            m.Memory[1] = Word(1, 31, 16, 0, CardReader, IN);   // again: no card left
+            m.Memory[2] = Word(1, 0, 0, 0, 2, 5);
+            Assert.Equal(StopReason.Fault, m.Run());
+            Assert.Equal(1, m.PC);
+            Assert.Equal("CARD_READER: no more cards", m.LastStopMessage);
+            Assert.Equal(1, m.ExecutionTime);                   // only the first IN
+            Assert.Equal(0, m.ExecutionCounts[1]);
+        }
+
+        [Fact]
+        public void AnInWithNoDeckStopsAtTheIn()
+        {
+            m.Messages = new StringWriter();
+            m.Memory[0] = Word(1, 31, 16, 0, CardReader, IN);
+            Assert.Equal(StopReason.Fault, m.Run());
+            Assert.Equal(0, m.PC);
         }
 
         [Fact]

@@ -65,7 +65,19 @@ namespace MIXLib
         public void LoadDeck()
         {
             var inInstr = instructionTable.Find(i => i.Name == "IN");
+            stopAtCurrent = null;
+            stopAtCurrentMessage = null;
             inInstr.Execute(new MIXWord(), 0, CARD_READER);
+
+            // No first card: there is no program to start.
+            if (stopAtCurrent is StopReason reason)
+            {
+                string message = stopAtCurrentMessage;
+                stopAtCurrent = null;
+                stopAtCurrentMessage = null;
+                Stop(reason, message);
+                return;
+            }
 
             PC = 0;
             J.Value = 0;
@@ -191,6 +203,8 @@ namespace MIXLib
         /// <summary>
         /// Called from inside an instruction: Step undoes it, leaving PC on its word and counting
         /// no time for it, and stops with <paramref name="reason"/>. Running again executes it anew.
+        /// Only PC is restored: call this before the instruction has changed anything else, in
+        /// memory, the registers or the device.
         /// </summary>
         internal void StopAtCurrentInstruction(StopReason reason, string message)
         {
