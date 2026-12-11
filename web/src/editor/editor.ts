@@ -92,6 +92,7 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
   let locations = new Map<number, number[]>();   // source line -> the locations it assembled to
   const extensions = [
     programGutters(lineNumbers()),
+    EditorState.tabSize.of(8),   // the examples line their columns up with tabs of 8
     history(),
     drawSelection(),
     highlightActiveLine(),

@@ -96,7 +96,12 @@ describe('browser storage', () => {
 
 describe('the examples', () => {
   it('pair perms.mixal with perms-input.deck', () => {
-    const examples = examplesFrom({ '../../Examples/perms.mixal': 'S', '../../Examples/primes.mixal': 'P' }, { '../../Examples/perms-input.deck': 'D' });
+    const examples = examplesFrom({ '../../Examples/perms.mixal': 'S', '../../Examples/primes.mixal': 'P' }, { '../../Examples/perms-input.deck': 'D' }, {});
     expect(examples).toEqual([makeProgram('perms', 'S', 'D'), makeProgram('primes', 'P')]);
+  });
+
+  it('give a subroutine its caller after the book\'s text, which stays as it is', () => {
+    const [m] = examplesFrom({ '../../Examples/maximum.mixal': 'EXIT JMP *' }, {}, { maximum: ' HLT\n END 0\n' });
+    expect(m.source).toBe('EXIT JMP *\n HLT\n END 0\n');
   });
 });

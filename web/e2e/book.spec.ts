@@ -20,10 +20,7 @@ test('Program P prints the table of p.147, with no blank page above it, in the n
 test('Program M has the profile of p.145 and the time 5 + 5n + 3A of p.146', async ({ page }) => {
   await ready(page);
   await page.locator('[data-program-select]').selectOption('example:maximum');
-  // The engine tests' driver: n = 5, X[1..5] = 5,4,3,2,1, so the maximum changes at every k and A = 4.
-  await page.locator('#editor .cm-content').click();
-  await page.keyboard.press('Control+End');
-  await page.keyboard.insertText('\n ORIG 1001\n CON 5\n CON 4\n CON 3\n CON 2\n CON 1\n ORIG 3500\nDRIVE ENT1 5\n JMP MAXIMUM\n HLT\n END DRIVE\n');
+  // The example comes with the engine tests' caller: n = 5, X[1..5] = 5,4,3,2,1, so A = 4.
   await press(page, 'run', 'Halted.');
 
   // The lines assembled at 3000-3009, found by their locations, not their line numbers.
@@ -46,6 +43,16 @@ test('perms with its deck multiplies the permutations of 1.3.3 to (A D G)(C E B)
   const printed = (await page.locator('#printer').textContent())!;
   const lines = printed.split('\n').map((l) => l.trimEnd()).filter(Boolean);
   expect(lines[lines.length - 1]).toBe('    (    A    D    G)        (    C    E    B)');
+});
+
+test('every example assembles as it opens', async ({ page }) => {
+  await ready(page);
+  const names = await page.locator('[data-program-select] option[value^="example:"]').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  expect(names).toEqual(['example:easter', 'example:maximum', 'example:perms', 'example:primes']);
+  for (const name of names) {
+    await page.locator('[data-program-select]').selectOption(name);
+    await press(page, 'assemble', 'Assembled. Ready to run.');
+  }
 });
 
 test('a program with no cards left faults at the IN, as p.138 leaves no other choice', async ({ page }) => {
