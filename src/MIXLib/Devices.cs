@@ -246,7 +246,8 @@ namespace MIXLib
 
         public Disk(MIXMachine machine, Stream store) : base(machine, "DISK", store) { }
 
-        // The block to work on is given by rX.
+        // The block to work on is given by rX. A block that is not on the disk stops the machine
+        // at the I/O word before anything moves: the caller then reads, writes and seeks nothing.
         private bool Position()
         {
             if (Store == null)
@@ -255,7 +256,7 @@ namespace MIXLib
             int block = Machine.X.Value;
             if (block < 0 || block >= Capacity)
             {
-                Machine.Report(string.Format("{0}: there is no block {1}.", Name, block));
+                Machine.StopAtCurrentInstruction(StopReason.Fault, string.Format("{0}: there is no block {1}.", Name, block));
                 return false;
             }
 
