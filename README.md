@@ -52,6 +52,22 @@ As soon as the simulator starts, it displays a prompt for you to input your comm
 
 Chapters 1 and 2 of the documentation describe MIXASM and MIX in detail, including the simulator's command set and a full description of the assembler's command line arguments.
 
+## Playground
+
+The playground runs MIX in a web browser. You write MIXAL in an editor, put the card deck beside it, and run, step or stop the program. The page shows the line printer, the terminal, the registers, memory and the other devices, and beside every line of the source how many times it executed and how many units of time it cost. Time is in units (u) as TAOCP counts it: instruction times only, with no time for input/output or for HLT (Vol. 1, p.138).
+
+Programs are kept in the browser. In Chromium-based browsers, "Open folder" works on a folder of `.mixal` files, with each program's deck in `name.deck` beside it. "Copy link" puts the whole program, deck included, into a link that you can send to someone.
+
+You need the .NET 10 SDK and Node 22.12 or later. To start it:
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+The first start builds the engine (`src/MIXWasm`) into `web/public/engine`. `npm test` runs the unit tests. `npm run e2e` checks the page in Chromium and Firefox against the book's output and timing; it needs the browsers once: `npx playwright install chromium firefox`.
+
 ## Example Programs
 
 The repository's `Examples` directory contains a few example MIXAL files to get you started. They have all been copied from The Art of Computer Programming book.

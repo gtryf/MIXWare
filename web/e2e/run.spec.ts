@@ -31,6 +31,7 @@ test('the time grows while a run goes on; Stop answers within 500 ms and Run goe
   const stoppedAt = await time(page).textContent();
   await expect(page.locator('#registers tr', { hasText: 'PC' })).toContainText('0000');   // the machine can be read while stopped
   await expect(page.locator('#registers tr', { hasText: 'rJ' })).toContainText('+1');
+  await expect(page.locator('.mem-row.mem-pc')).toContainText('JMP 0');               // and so can memory, at PC
 
   await page.locator('[data-action="run"]').click();
   await expect(statusText(page)).toHaveText('Running…');
