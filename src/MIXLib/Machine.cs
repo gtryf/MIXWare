@@ -19,6 +19,7 @@ namespace MIXLib
         public MIXMachine()
         {
             MakeInstructionTable();
+            MakeExecutors();
             InitMachine();
             InitDevices();
         }
@@ -46,6 +47,8 @@ namespace MIXLib
 
             Running = false;
             ExecutionTime = 0;
+            ExecutionCounts = new long[4000];
+            ExecutionUnits = new long[4000];
         }
 
         #endregion
@@ -57,13 +60,29 @@ namespace MIXLib
         public void LoadImage(List<MemoryCell> dump)
         {
             foreach (var c in dump)
-                Memory[c.Location] = c.Contents;
+                Memory[c.Location] = new MIXWord(c.Contents);
         }
 
         public void LoadDeck()
         {
+            // GO is a fresh start: the time and profile are those of this run alone.
+            ResetStatistics();
             var inInstr = instructionTable.Find(i => i.Name == "IN");
+            stopAtCurrent = null;
+            stopAtCurrentMessage = null;
+            int at = PC;
             inInstr.Execute(new MIXWord(), 0, CARD_READER);
+
+            // No first card: there is no program to start, and the IN does not move PC on.
+            if (stopAtCurrent is StopReason reason)
+            {
+                string message = stopAtCurrentMessage;
+                stopAtCurrent = null;
+                stopAtCurrentMessage = null;
+                PC = at;
+                Stop(reason, message);
+                return;
+            }
 
             PC = 0;
             J.Value = 0;
@@ -71,14 +90,7 @@ namespace MIXLib
             Run();
         }
 
-        public InstructionInfo Disassemble(MIXWord w)
-        {
-            var first = INSTRUCTION_LIST.Find(l => l.OpCode == w[5]);
-            if (first == INSTRUCTION_LIST.FindLast(l => l.OpCode == w[5]))
-                return first;
-            else
-                return INSTRUCTION_LIST.Find(l => l.OpCode == w[5] && l.DefaultField == w[4]);
-        }
+        public InstructionInfo Disassemble(MIXWord w) => DISASSEMBLY[w[5] * 64 + w[4]];
 
         #endregion
 
@@ -124,7 +136,8 @@ namespace MIXLib
 
             devices[CARD_READER] = new CardReader(this, null);
             devices[CARD_PUNCH] = new CardPunch(this, null);
-            devices[LINE_PRINTER] = new LinePrinter(this, Console.OpenStandardOutput());
+            // The printer discards its output and the terminal keeps it in memory until a host redirects them.
+            devices[LINE_PRINTER] = new LinePrinter(this, null);
             devices[TERMINAL] = new Terminal(this, new MemoryStream());
             devices[PAPER_TAPE] = new PaperTape(this, null);
         }
@@ -142,22 +155,95 @@ namespace MIXLib
             return devices[unitId].ToString();
         }
 
+        private readonly Queue<string> terminalLines = new Queue<string>();
+
+        /// <summary>Where the terminal reads a line when none has been supplied. Null: an IN from the terminal waits for SupplyTerminalLine.</summary>
+        public TextReader TerminalReader { get; set; }
+
+        /// <summary>Queues one line for the terminal to read; queued lines come before TerminalReader.</summary>
+        public void SupplyTerminalLine(string line) =>
+            terminalLines.Enqueue(line ?? throw new ArgumentNullException(nameof(line)));
+
+        // The next line for the terminal, or null when there is none yet.
+        internal string NextTerminalLine() =>
+            terminalLines.Count > 0 ? terminalLines.Dequeue() : TerminalReader?.ReadLine();
+
         #endregion
 
         #region Execution
 
         public bool Running { get; set; }
-        private List<int> Breakpoints { get; set; }
-        public int ExecutionTime { get; private set; }
 
-        public void Run()
+        /// <summary>Where every engine and device message goes. Console.Error unless the host sets another writer.</summary>
+        public TextWriter Messages { get; set; } = Console.Error;
+
+        /// <summary>Why the last Step stopped the machine, or None if it did not.</summary>
+        public StopReason LastStop { get; private set; }
+
+        /// <summary>The message that came with the last stop, or null when it had none.</summary>
+        public string LastStopMessage { get; private set; }
+
+        internal void Report(string message) => Messages?.WriteLine(message);
+
+        internal void Stop(StopReason reason, string message)
         {
-            if (!Running)
-                Running = true;
+            Running = false;
+            LastStop = reason;
+            LastStopMessage = message;
+            if (message != null)
+                Report(message);
+        }
 
-            ExecutionTime = 0;
-            while (Running && PC < 4000)
+        // Set by a device that cannot go on: the instruction being executed does not happen.
+        private StopReason? stopAtCurrent;
+        private string stopAtCurrentMessage;
+
+        /// <summary>
+        /// Called from inside an instruction: Step undoes it, leaving PC on its word and counting
+        /// no time for it, and stops with <paramref name="reason"/>. Running again executes it anew.
+        /// Only PC is restored: call this before the instruction has changed anything else, in
+        /// memory, the registers or the device.
+        /// </summary>
+        internal void StopAtCurrentInstruction(StopReason reason, string message)
+        {
+            stopAtCurrent = reason;
+            stopAtCurrentMessage = message;
+        }
+
+        private List<int> Breakpoints { get; set; }
+        public long ExecutionTime { get; private set; }
+
+        /// <summary>
+        /// Executes up to <paramref name="maxSteps"/> instructions while the machine runs. Returns
+        /// Budget, with the machine still running, when the budget ran out; otherwise why it stopped.
+        /// A budget of zero or less executes nothing and changes nothing: it returns Budget if the
+        /// machine is running and why it last stopped if not.
+        /// The execution time is kept across runs: see ResetStatistics.
+        /// </summary>
+        public StopReason Run(int maxSteps = int.MaxValue)
+        {
+            if (maxSteps <= 0)
+                return Running ? StopReason.Budget : LastStop;
+
+            Running = true;
+
+            for (int n = 0; Running && n < maxSteps; n++)
                 Step();
+
+            return Running ? StopReason.Budget : LastStop;
+        }
+
+        /// <summary>How many times the instruction at each location has been executed.</summary>
+        public long[] ExecutionCounts { get; private set; }
+
+        /// <summary>The units of time spent on the instruction at each location; they add up to ExecutionTime.</summary>
+        public long[] ExecutionUnits { get; private set; }
+
+        public void ResetStatistics()
+        {
+            ExecutionTime = 0;
+            Array.Clear(ExecutionCounts, 0, ExecutionCounts.Length);
+            Array.Clear(ExecutionUnits, 0, ExecutionUnits.Length);
         }
 
         public void AddBreakpoint(int location) => Breakpoints.Add(location);
@@ -235,11 +321,15 @@ namespace MIXLib
 
         public void Step()
         {
+            LastStop = StopReason.None;
+            LastStopMessage = null;
+            stopAtCurrent = null;
+            stopAtCurrentMessage = null;
+
             // After a jump outside memory, or a set pc, there is no instruction to execute.
             if (PC < 0 || PC > 3999)
             {
-                Console.Error.WriteLine(string.Format("No instruction at {0}", PC));
-                Running = false;
+                Stop(StopReason.Fault, string.Format("No instruction at {0}", PC));
                 return;
             }
 
@@ -254,33 +344,40 @@ namespace MIXLib
             // (FADD, FSUB, FMUL, FDIV, FCMP), which this machine does not have.
             if (info == null || (w[4] == 6 && ((w[5] >= 1 && w[5] <= 4) || w[5] == 56)))
             {
-                Console.Error.WriteLine(string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
-                Running = false;
+                Stop(StopReason.Fault, string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
                 return;
             }
 
             string fault = UndefinedOperand(w);
             if (fault != null)
             {
-                Console.Error.WriteLine(string.Format("{0} at {1:0000}", fault, PC));
-                Running = false;
+                Stop(StopReason.Fault, string.Format("{0} at {1:0000}", fault, PC));
                 return;
             }
 
             InstructionInfo ii = info;
-            var ilist = from i in instructionTable
-                        where i.Name == ii.Name
-                        select i;
+            var instr = executors[w[5] * 64 + w[4]];
 
-            if (ilist.Count() == 0)
-                Console.Error.WriteLine(string.Format("Instruction not found: '{0}'", ii.Name));
+            if (instr == null)
+                Stop(StopReason.Fault, string.Format("Instruction not found: '{0}'", ii.Name));
             else
             {
-                var instr = ilist.ElementAt(0);
                 int at = PC, j = J.Value;
                 bool overflow = Overflow;
                 jumpTaken = false;
                 instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
+
+                // A device could not go on: the instruction did not happen and takes no time. This
+                // comes before the check below, which would take an IN at 3999 for a run past the end.
+                if (stopAtCurrent is StopReason reason)
+                {
+                    string message = stopAtCurrentMessage;
+                    stopAtCurrent = null;
+                    stopAtCurrentMessage = null;
+                    PC = at;
+                    Stop(reason, message);
+                    return;
+                }
 
                 // The next instruction must be in memory too. A jump taken to a place outside
                 // 0 to 3999 is undone (jumps change only PC, rJ and the overflow toggle) and
@@ -291,23 +388,27 @@ namespace MIXLib
                 {
                     if (jumpTaken)
                     {
-                        Console.Error.WriteLine(string.Format("Jump to {0} out of range at {1:0000}", PC, at));
+                        string message = string.Format("Jump to {0} out of range at {1:0000}", PC, at);
                         PC = at;
                         J.Value = j;
                         Overflow = overflow;
-                        Running = false;
+                        Stop(StopReason.Fault, message);
                         return;
                     }
                     if (ii.Name != "HLT")
-                        Console.Error.WriteLine(string.Format("Ran past location 3999 at {0:0000}", at));
-                    Running = false;
+                        Stop(StopReason.Fault, string.Format("Ran past location 3999 at {0:0000}", at));
+                    else
+                        Running = false;
                 }
                 // MOVE takes one unit plus two for each word moved.
-                ExecutionTime += ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
+                int units = ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
+                ExecutionTime += units;
+                ExecutionCounts[at]++;
+                ExecutionUnits[at] += units;
             }
 
-            if (Breakpoints.Contains(PC))
-                Running = false;
+            if (LastStop == StopReason.None && Breakpoints.Contains(PC))
+                Stop(StopReason.Breakpoint, null);
         }
 
         #endregion
@@ -339,6 +440,22 @@ namespace MIXLib
         #region Instructions
 
         private List<MIXInstruction> instructionTable;
+
+        // What executes the instruction at C * 64 + F: the first entry of the table with the
+        // name Disassemble gives, or null.
+        private MIXInstruction[] executors;
+
+        private void MakeExecutors()
+        {
+            var byName = new Dictionary<string, MIXInstruction>();
+            foreach (var i in instructionTable)
+                byName.TryAdd(i.Name, i);
+
+            executors = new MIXInstruction[64 * 64];
+            for (int k = 0; k < executors.Length; k++)
+                if (DISASSEMBLY[k] is InstructionInfo info)
+                    executors[k] = byName.GetValueOrDefault(info.Name);
+        }
 
         private void MakeInstructionTable()
         {
@@ -2039,7 +2156,7 @@ namespace MIXLib
                     {
                         PC++;
 
-                        Running = false;
+                        Stop(StopReason.Halted, null);
                     }),
 
                 #endregion
@@ -2162,12 +2279,48 @@ namespace MIXLib
         static MIXMachine()
         {
             MakeCharTable();
+            MakeCodeToChar();
             MakeInstructionList();
+            MakeDisassembly();
+        }
+
+        // The instruction for each C and F, at C * 64 + F: the only entry for its C, whatever
+        // F is, or the entry whose default field is F; null for none.
+        private static InstructionInfo[] DISASSEMBLY;
+
+        private static void MakeDisassembly()
+        {
+            DISASSEMBLY = new InstructionInfo[64 * 64];
+            for (int c = 0; c < 64; c++)
+            {
+                var first = INSTRUCTION_LIST.Find(l => l.OpCode == c);
+                bool only = first == INSTRUCTION_LIST.FindLast(l => l.OpCode == c);
+                for (int f = 0; f < 64; f++)
+                    DISASSEMBLY[c * 64 + f] = only ? first : INSTRUCTION_LIST.Find(l => l.OpCode == c && l.DefaultField == f);
+            }
         }
 
         #region Character Table
 
         public static Dictionary<char, byte> CHAR_TABLE;
+
+        // The character for each code: the first entry of CHAR_TABLE that has it, or '█' for none.
+        internal static char[] CODE_TO_CHAR;
+
+        private static void MakeCodeToChar()
+        {
+            CODE_TO_CHAR = new char[64];
+            var found = new bool[64];
+            foreach (var entry in CHAR_TABLE)
+                if (entry.Value < 64 && !found[entry.Value])
+                {
+                    CODE_TO_CHAR[entry.Value] = entry.Key;
+                    found[entry.Value] = true;
+                }
+            for (int code = 0; code < 64; code++)
+                if (!found[code])
+                    CODE_TO_CHAR[code] = '█';
+        }
 
         private static void MakeCharTable()
         {

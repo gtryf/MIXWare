@@ -26,6 +26,64 @@ namespace MIXLib.Tests
             Assert.Equal(0, m.J.Value);
         }
 
+        // With no first card the GO button cannot start a program: the machine stays stopped.
+        [Fact]
+        public void TheGoButtonWithNoDeckStopsWithoutRunning()
+        {
+            var m = new MIXMachine();
+            var log = new StringWriter();
+            m.Messages = log;
+            m.Memory[0] = Word(1, 0, 0, 0, 2, 5);   // HLT, which must not run
+            m.LoadDeck();
+            Assert.False(m.Running);
+            Assert.Equal(StopReason.Fault, m.LastStop);
+            Assert.Equal("CARD_READER: no more cards", m.LastStopMessage);
+            Assert.Contains("CARD_READER: no more cards", log.ToString());
+            Assert.Equal(0, m.ExecutionTime);
+            Assert.Equal(0, m.ExecutionCounts[0]);
+            Assert.Equal(0, m.PC);
+        }
+
+        static MemoryStream HaltCard() =>
+            new MemoryStream(System.Text.Encoding.ASCII.GetBytes("   BE" + new string(' ', 75) + "\n"));
+
+        // GO is a fresh start: the time and profile are those of the run it makes, not added to an earlier one.
+        [Fact]
+        public void TheGoButtonCountsOnlyTheRunItMakes()
+        {
+            var fresh = new MIXMachine { Messages = new StringWriter() };
+            fresh.RedirectDevice(CardReader, HaltCard());
+            fresh.LoadDeck();
+
+            var m = new MIXMachine { Messages = new StringWriter() };
+            m.Memory[0] = Word(1, 0, 0, 0, 0, 0);   // NOP
+            m.Memory[1] = Word(1, 0, 0, 0, 2, 5);   // HLT
+            Assert.Equal(StopReason.Halted, m.Run());
+            Assert.Equal(2, m.ExecutionTime);
+
+            m.RedirectDevice(CardReader, HaltCard());
+            m.LoadDeck();
+            Assert.Equal(StopReason.Halted, m.LastStop);
+            Assert.True(m.ExecutionTime > 0);
+            Assert.Equal(fresh.ExecutionTime, m.ExecutionTime);
+            Assert.Equal(1, m.ExecutionCounts[0]);
+        }
+
+        [Fact]
+        public void TheGoButtonWithAnEmptyDeckStopsWithoutRunning()
+        {
+            var m = new MIXMachine();
+            m.Messages = new StringWriter();
+            m.RedirectDevice(CardReader, new MemoryStream());
+            m.Memory[0] = Word(1, 0, 0, 0, 2, 5);
+            m.LoadDeck();
+            Assert.False(m.Running);
+            Assert.Equal(StopReason.Fault, m.LastStop);
+            Assert.Equal("CARD_READER: no more cards", m.LastStopMessage);
+            Assert.Equal(0, m.ExecutionCounts[0]);
+            Assert.Equal(0, m.PC);
+        }
+
         [Fact]
         public void TheCardLoaderLoadsEveryWordWithItsSign()
         {
