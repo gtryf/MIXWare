@@ -1,4 +1,5 @@
 import primes from '../../Examples/primes.mixal?raw';
+import { createEditor } from './editor/editor';
 import { WorkerMachineClient } from './engine/machine-client';
 
 const status = document.querySelector<HTMLElement>('#engine-status')!;
@@ -7,6 +8,11 @@ const result = document.querySelector<HTMLElement>('#run-p-result')!;
 const loop = document.querySelector<HTMLButtonElement>('#loop')!;
 const stop = document.querySelector<HTMLButtonElement>('#stop')!;
 const loopResult = document.querySelector<HTMLElement>('#loop-result')!;
+const assemble = document.querySelector<HTMLButtonElement>('#assemble')!;
+const assembleResult = document.querySelector<HTMLElement>('#assemble-result')!;
+const editor = createEditor(document.querySelector<HTMLElement>('#editor')!, primes, {
+  onChange: (stale) => (assembleResult.textContent = stale ? 'Source changed.' : ''),
+});
 const tick = document.querySelector<HTMLButtonElement>('#tick')!;
 const ticks = document.querySelector<HTMLOutputElement>('#ticks')!;
 
@@ -21,6 +27,7 @@ async function start(): Promise<void> {
     status.textContent = r.ok ? 'Engine ready: HLT assembled.' : `Engine ready, but HLT did not assemble: ${r.errors[0]?.text}`;
     runP.disabled = false;
     loop.disabled = false;
+    assemble.disabled = false;
   } catch (e) {
     status.textContent = `The engine did not start: ${e instanceof Error ? e.message : String(e)}`;
   }
@@ -60,3 +67,10 @@ loop.addEventListener('click', async () => {
 });
 
 stop.addEventListener('click', () => client.stop());
+
+assemble.addEventListener('click', async () => {
+  const r = await client.assemble(editor.getSource(), {});
+  editor.showAssembly(r);
+  assembleResult.textContent = r.ok ? 'Assembled.' : `${r.errors.length} error(s).`;
+  if (!r.ok) editor.focusFirstError();
+});

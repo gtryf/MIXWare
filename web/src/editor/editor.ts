@@ -1,0 +1,115 @@
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { diagnosticCount, forEachDiagnostic, lintKeymap, setDiagnostics, setDiagnosticsEffect, type Diagnostic } from '@codemirror/lint';
+import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { EditorState, type Text } from '@codemirror/state';
+import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
+import type { AssembleResult, LineCount } from '../engine/protocol';
+import {
+  assemblyField, breakpointField, breakpointLines, programGutters, setAssembly, setBreakpoints, setCounts,
+  setCurrentLine, toggleBreakpoint,
+} from './gutters';
+import { mixal } from './mixal-language';
+
+export interface EditorEvents {
+  /** The text changed; stale tells whether a run on screen no longer belongs to it. */
+  onChange?: (stale: boolean) => void;
+  onBreakpointsChange?: (lines: number[]) => void;
+}
+
+export interface Editor {
+  view: EditorView;
+  getSource(): string;
+  /** Marks the errors and warnings and learns which lines hold instructions. */
+  showAssembly(result: AssembleResult): void;
+  /** Shows each line's count and units and the line PC is on. */
+  showRun(run: { counts: LineCount[]; line?: number | null } | null): void;
+  breakpoints(): number[];
+  setBreakpoints(lines: number[]): void;
+  isStale(): boolean;
+  focusFirstError(): void;
+}
+
+/** Diagnostics at a 1-based line and column; column 0, or a column past the line, marks the whole line. */
+export function toDiagnostics(doc: Text, result: AssembleResult): Diagnostic[] {
+  const mark = (d: { line: number; column: number; text: string }, severity: 'error' | 'warning'): Diagnostic | null => {
+    if (d.line < 1 || d.line > doc.lines) return null;
+    const line = doc.line(d.line);
+    let from = line.from;
+    let to = line.to;
+    if (d.column > 0 && d.column <= line.length) {
+      from = line.from + d.column - 1;
+      const rest = line.text.slice(d.column - 1);
+      const word = /^[^\s,()+\-*/:=]+/.exec(rest);
+      to = from + (word ? word[0].length : 1);
+    }
+    return { from, to, severity, message: d.text };
+  };
+  return [
+    ...result.errors.map((e) => mark(e, 'error')),
+    ...result.warnings.map((w) => mark(w, 'warning')),
+  ].filter((d): d is Diagnostic => d !== null);
+}
+
+// Error marks belong to the text they were made for: any edit clears them.
+const clearDiagnosticsOnEdit = EditorState.transactionExtender.of((tr) =>
+  tr.docChanged && diagnosticCount(tr.startState) > 0 ? { effects: setDiagnosticsEffect.of([]) } : null,
+);
+
+export function createEditor(parent: HTMLElement, doc: string, events: EditorEvents = {}): Editor {
+  const toggleOnCursorLine = (view: EditorView) => {
+    view.dispatch({ effects: toggleBreakpoint.of(view.state.selection.main.head) });
+    return true;
+  };
+
+  const view = new EditorView({
+    parent,
+    state: EditorState.create({
+      doc,
+      extensions: [
+        programGutters(lineNumbers()),
+        history(),
+        drawSelection(),
+        highlightActiveLine(),
+        bracketMatching(),
+        highlightSelectionMatches(),
+        mixal,
+        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        clearDiagnosticsOnEdit,
+        keymap.of([{ key: 'Mod-b', run: toggleOnCursorLine }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
+        EditorView.contentAttributes.of({ 'aria-label': 'MIXAL source' }),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) events.onChange?.(update.state.field(assemblyField).stale);
+          if (update.startState.field(breakpointField) !== update.state.field(breakpointField)) {
+            events.onBreakpointsChange?.(breakpointLines(update.state));
+          }
+        }),
+      ],
+    }),
+  });
+
+  return {
+    view,
+    getSource: () => view.state.doc.toString(),
+    showAssembly(result) {
+      view.dispatch(setDiagnostics(view.state, toDiagnostics(view.state.doc, result)));
+      view.dispatch({
+        effects: [setAssembly.of(result.lines.filter((l) => l.executable).map((l) => l.line)), setCounts.of(null)],
+      });
+    },
+    showRun(run) {
+      view.dispatch({ effects: [setCounts.of(run?.counts ?? null), setCurrentLine.of(run?.line ?? null)] });
+    },
+    breakpoints: () => breakpointLines(view.state),
+    setBreakpoints: (lines) => view.dispatch({ effects: setBreakpoints.of(lines) }),
+    isStale: () => view.state.field(assemblyField).stale,
+    focusFirstError() {
+      let first: number | undefined;
+      forEachDiagnostic(view.state, (d, from) => {
+        if (d.severity === 'error' && first === undefined) first = from;
+      });
+      if (first !== undefined) view.dispatch({ selection: { anchor: first }, scrollIntoView: true });
+      view.focus();
+    },
+  };
+}
