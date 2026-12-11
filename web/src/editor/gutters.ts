@@ -160,7 +160,9 @@ class BreakpointMarker extends GutterMarker {
       button.className = 'cm-bp' + (this.set ? ' cm-bp-set' : '');
       button.setAttribute('aria-label', `Breakpoint on line ${this.line}`);
       button.setAttribute('aria-pressed', String(this.set));
-      button.title = this.set ? 'Remove the breakpoint (Ctrl+B)' : 'Set a breakpoint (Ctrl+B)';
+      button.dataset.help = this.set
+        ? 'Remove the breakpoint. Ctrl+B on the line does the same.'
+        : 'Set a breakpoint: Run stops before this line runs. Ctrl+B on the line does the same.';
       box.append(button);
     }
     if (this.current) {
@@ -196,7 +198,7 @@ class CountMarker extends GutterMarker {
     cell.textContent = formatCount(this.count, this.units);
     const where = this.locations.length ? `Location ${this.locations.map((l) => String(l).padStart(4, '0')).join(', ')}: ` : '';
     if (this.locations.length) cell.dataset.locations = this.locations.join(' ');
-    cell.title = this.stale
+    cell.dataset.help = this.stale
       ? 'Out of date: the source changed after this run.'
       : `${where}executed ${this.count.toLocaleString('en-US')} times, ${this.units.toLocaleString('en-US')} u in all`;
     return cell;

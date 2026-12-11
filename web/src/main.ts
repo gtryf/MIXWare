@@ -10,6 +10,8 @@ import { renderStatus } from './ui/status';
 import { bindTerminal, renderTerminal } from './ui/terminal';
 import { bindKeys, bindToolbar, renderToolbar } from './ui/toolbar';
 import { createDeck } from './ui/deck';
+import { bindHelp } from './help/help';
+import { bindHints } from './ui/hints';
 import { deckInputs, Programs } from './ui/programs';
 import '@fontsource/ibm-plex-sans/latin-400.css';
 import '@fontsource/ibm-plex-sans/latin-500.css';
@@ -67,6 +69,8 @@ bindTerminal(el('terminal'), store);
 
 const buttons = bindToolbar(document.querySelector<HTMLElement>('.toolbar')!, store);
 bindKeys(document, store);
+bindHints();
+bindHelp(document.querySelector<HTMLDialogElement>('#help')!, document.querySelector<HTMLButtonElement>('[data-help-open]')!);
 renderToolbar(buttons, { ...store.state, runStatus: 'running' });   // nothing works until the engine is up
 
 Promise.all([client.whenReady(), opened]).then(

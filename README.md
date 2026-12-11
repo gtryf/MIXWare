@@ -54,7 +54,7 @@ Chapters 1 and 2 of the documentation describe MIXASM and MIX in detail, includi
 
 ## Playground
 
-The playground runs MIX in a web browser. You write MIXAL in an editor, put the card deck beside it, and run, step or stop the program. The page shows the line printer, the terminal, the registers, memory and the other devices, and beside every line of the source how many times it executed and how many units of time it cost. Time is in units (u) as TAOCP counts it: instruction times only, with no time for input/output or for HLT (Vol. 1, p.138).
+The playground runs MIX in a web browser. You write MIXAL in an editor, put the card deck beside it, and run, step or stop the program. The page shows the line printer, the terminal, the registers, memory and the other devices, and beside every line of the source how many times it executed and how many units of time it cost. Time is in units (u) as TAOCP counts it: instruction times only, with no time for input/output or for HLT (Vol. 1, p.138). The Help button opens a guide to every part of the page, with the instruction chart of Table 1; hovering over a control or a panel title gives a short note on what it does.
 
 Programs are kept in the browser. In Chromium-based browsers, "Open folder" works on a folder of `.mixal` files, with each program's deck in `name.deck` beside it. "Copy link" puts the whole program, deck included, into a link that you can send to someone.
 

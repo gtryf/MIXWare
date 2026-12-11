@@ -1,6 +1,17 @@
 import type { MachineState, Reg } from '../engine/protocol';
 import type { StoreState } from '../state';
 
+/** What each register is for, said on hover. */
+const HELP: Record<string, string> = {
+  rA: 'Register A, the accumulator: a sign and five bytes. Arithmetic works on it, and most loads and stores go through it.',
+  rX: 'Register X, the extension: a sign and five bytes. MUL, DIV and the shifts SLAX, SRAX, SLC and SRC treat rA and rX as one register.',
+  rIn: 'An index register: a sign and two bytes. An instruction with this index adds it to its address.',
+  rJ: 'Register J: every jump that is taken, except JSJ, puts the location after it here, so a subroutine can return.',
+  PC: 'The location of the next instruction.',
+  Overflow: 'The overflow toggle: lit when a result did not fit. JOV and JNOV test it, and leave it off.',
+  Comparison: 'The comparison indicator, set by the CMP instructions to L, E or G; JL, JE, JG, JGE, JNE and JLE test it.',
+};
+
 interface Row {
   name: string;
   /** What is compared between stops, and said in the "Was …" note. */
@@ -84,7 +95,7 @@ export class RegistersPanel {
         const td = document.createElement('td');
         td.setAttribute('role', 'cell');
         td.append(...r.cell());
-        if (changed) td.title = `Was ${before!.get(r.name)}`;
+        tr.dataset.help = changed ? `${HELP[r.name.replace(/\d$/, 'n')]} Changed since the last stop; it was ${before!.get(r.name)}.` : HELP[r.name.replace(/\d$/, 'n')];
         tr.append(th, td);
         return tr;
       }),

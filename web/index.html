@@ -21,17 +21,17 @@
         <div class="programs" id="programs">
           <label class="picker">
             <span class="picker-label">Program</span>
-            <select data-program-select></select>
+            <select data-program-select data-help="Choose a program. The examples are from TAOCP and are kept as printed: save a copy to change one. Your own programs are saved as you type."></select>
           </label>
           <span class="storage-label" data-storage-label></span>
           <div class="quiet-group" role="group" aria-label="Program">
-            <button type="button" class="quiet" data-program-new>New</button>
-            <button type="button" class="quiet" data-program-save-as>Save a copy</button>
-            <button type="button" class="quiet" data-program-rename>Rename</button>
-            <button type="button" class="quiet" data-program-delete>Delete</button>
-            <button type="button" class="quiet" data-share>Copy link</button>
-            <button type="button" class="quiet" data-open-folder hidden>Open folder</button>
-            <button type="button" class="quiet" data-use-browser hidden>Use browser storage</button>
+            <button type="button" class="quiet" data-program-new data-help="Start an empty program under a new name.">New</button>
+            <button type="button" class="quiet" data-program-save-as data-help="Save this program and its card deck under a new name.">Save a copy</button>
+            <button type="button" class="quiet" data-program-rename data-help="Rename this program. Examples cannot be renamed: save a copy first.">Rename</button>
+            <button type="button" class="quiet" data-program-delete data-help="Delete this program; the page asks first. Examples cannot be deleted.">Delete</button>
+            <button type="button" class="quiet" data-share data-help="Copy a link that holds the whole program and its deck. Whoever opens it gets their own copy; nothing is sent to a server.">Copy link</button>
+            <button type="button" class="quiet" data-open-folder hidden data-help="Work on a folder of .mixal files on this computer instead of this browser's storage. A program's card deck is name.deck beside it.">Open folder</button>
+            <button type="button" class="quiet" data-use-browser hidden data-help="Go back to the programs kept in this browser.">Use browser storage</button>
           </div>
           <span class="save-state" data-save-state aria-live="polite"></span>
           <form class="inline-dialog" data-name-form hidden>
@@ -50,27 +50,30 @@
             <span data-share-note role="status"></span>
           </div>
         </div>
+        <button type="button" class="help-button" data-help-open aria-haspopup="dialog" data-help="The guide: a tour, every panel, the keyboard, and the instruction chart. Press ? to open it.">
+          <span class="help-q" aria-hidden="true">?</span>Help
+        </button>
       </div>
       <div class="controls">
         <div class="toolbar" role="toolbar" aria-label="Machine">
-          <button type="button" class="tool" data-action="assemble" title="Assemble the source">
+          <button type="button" class="tool" data-action="assemble" data-help="Translate the source into machine words and load them into a fresh machine. Errors are underlined in the editor. Run and Step assemble for you when the source has changed.">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3 1.5 8 5 13M11 3l3.5 5-3.5 5M9.5 2.5l-3 11" /></svg>Assemble
           </button>
           <span class="sep" aria-hidden="true"></span>
-          <button type="button" class="tool run" data-action="run" title="Run, stopping at breakpoints (Ctrl+Enter)">
+          <button type="button" class="tool run" data-action="run" data-help="Run until HLT, a breakpoint, a fault, or until the program waits for terminal input. After HLT or a fault it starts again. Ctrl+Enter.">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 2.5v11l9-5.5z" /></svg>Run<kbd aria-hidden="true">Ctrl ↵</kbd>
           </button>
-          <button type="button" class="tool" data-action="step" title="One instruction (Ctrl+Shift+Enter)">
+          <button type="button" class="tool" data-action="step" data-help="Run one instruction, then stop: the next line is marked in the source and PC in memory. Ctrl+Shift+Enter.">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 10a5.5 5.5 0 0 1 10.4-2.5M13.5 3.5v4h-4" /><circle class="fill" cx="8" cy="13" r="1.6" /></svg>Step<kbd aria-hidden="true">⇧ ↵</kbd>
           </button>
-          <button type="button" class="tool" data-action="run-to-end" title="Run, ignoring breakpoints">
+          <button type="button" class="tool" data-action="run-to-end" data-help="Run like Run, but past every breakpoint.">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M2.5 2.5v11l8-5.5z" /><path d="M13 2.5v11" /></svg>Run to end
           </button>
-          <button type="button" class="tool stop" data-action="stop" title="Stop the machine (Escape)">
+          <button type="button" class="tool stop" data-action="stop" data-help="Stop a running program where it is; Run or Step goes on from there. Only while a program runs. Esc.">
             <svg viewBox="0 0 16 16" aria-hidden="true"><rect class="fill" x="3" y="3" width="10" height="10" rx="1.5" /></svg>Stop
           </button>
           <span class="sep" aria-hidden="true"></span>
-          <button type="button" class="tool" data-action="reset" title="A fresh machine">
+          <button type="button" class="tool" data-action="reset" data-help="Load the program into a fresh machine again: registers cleared, devices emptied, time back to 0.">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.5 2v3.5H6" /></svg>Reset
           </button>
         </div>
@@ -78,11 +81,7 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span class="status-text" data-status-text role="status" aria-live="polite">Starting the engine…</span>
           <span class="status-time" data-status-time hidden>
-            <span data-time-value title="Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138)."></span>
-            <details class="time-note">
-              <summary><span aria-hidden="true">?</span><span class="visually-hidden">What is counted</span></summary>
-              <p>Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138).</p>
-            </details>
+            <span data-time-value tabindex="0" data-help="Time in units (u), as TAOCP counts it: instruction units only; idle time on I/O and HLT is not counted (p.138)."></span>
           </span>
         </div>
       </div>
@@ -92,7 +91,7 @@
       <section class="source" aria-label="Source">
         <div id="editor"></div>
         <details class="deck" id="deck" open>
-          <summary>
+          <summary data-help="The card reader, unit 16: one card a line, 80 characters each (16 words). Each IN 16 reads the next card. Text past column 80 is struck through: it is not read.">
             <span class="deck-title">Card deck</span>
             <span class="unit">unit 16 · 80 columns a card</span>
             <span class="chip" data-deck-count></span>
@@ -103,7 +102,7 @@
       </section>
       <div class="panels">
         <section class="panel registers" id="registers" aria-labelledby="registers-title">
-          <h2 id="registers-title">Registers</h2>
+          <h2 id="registers-title" data-help="The registers as TAOCP draws them in Fig. 13 (p.126): a box for the sign, then one per byte, with the value beside. A register that changed since the last stop has an amber edge. Hover over one for what it does.">Registers</h2>
           <table>
             <caption class="visually-hidden">Sign, bytes and value; changed since the previous stop are marked</caption>
             <tbody></tbody>
@@ -111,19 +110,19 @@
           <p class="panel-empty" data-registers-empty>The machine appears here after the first step or run.</p>
         </section>
         <section class="panel printer" id="printer" aria-labelledby="printer-title">
-          <h2 id="printer-title">Line printer <span class="unit">unit 18</span></h2>
+          <h2 id="printer-title" data-help="Unit 18: 120 characters a line (24 words). OUT 18 prints a line; IOC 0(18) starts a new page, shown as a perforation.">Line printer <span class="unit">unit 18</span></h2>
           <div class="paper empty" data-paper tabindex="0" role="region" aria-label="Printer output"></div>
         </section>
         <section class="panel memory" id="memory" aria-labelledby="memory-title">
-          <h2 id="memory-title">Memory <span class="unit">4000 words</span></h2>
-          <label class="follow"><input type="checkbox" data-follow-pc checked /> Follow PC</label>
-          <div class="mem-head" aria-hidden="true"><span>Loc</span><span>Word</span><span>Value</span><span>Instruction</span></div>
+          <h2 id="memory-title" data-help="All 4000 words: location, sign and bytes, value, and the instruction each word would be. The green row is PC.">Memory <span class="unit">4000 words</span></h2>
+          <label class="follow" data-help="Scroll to PC at every stop."><input type="checkbox" data-follow-pc checked /> Follow PC</label>
+          <div class="mem-head" aria-hidden="true"><span data-help="Location, 0000 to 3999.">Loc</span><span data-help="The sign and five bytes, each 0 to 63.">Word</span><span data-help="The word as a signed number.">Value</span><span data-help="The word read as an instruction: operation, address, index and field. Data reads as an instruction too.">Instruction</span></div>
           <div class="mem-viewport" data-memory-viewport tabindex="0" role="table" aria-label="Memory, locations 0 to 3999">
             <div class="mem-rows" data-memory-rows role="rowgroup"></div>
           </div>
         </section>
         <section class="panel terminal" id="terminal" aria-labelledby="terminal-title">
-          <h2 id="terminal-title">Terminal <span class="unit">unit 19</span></h2>
+          <h2 id="terminal-title" data-help="Unit 19: 70 characters a line (14 words). OUT 19 types a line here; IN 19 waits for you to type one. Waiting costs no time.">Terminal <span class="unit">unit 19</span></h2>
           <pre class="device-text screen" data-terminal-output></pre>
           <form data-terminal-form hidden>
             <label for="terminal-input">The program is waiting for a line (at most 70 characters):</label>
@@ -132,11 +131,11 @@
           </form>
         </section>
         <section class="panel messages" id="messages" aria-labelledby="messages-title">
-          <h2 id="messages-title">Messages</h2>
+          <h2 id="messages-title" data-help="What the machine and its devices report: why a run stopped, or a device that could not go on.">Messages</h2>
           <ol class="device-text"></ol>
         </section>
         <section class="panel devices" id="devices" aria-labelledby="devices-title">
-          <h2 id="devices-title">Other devices</h2>
+          <h2 id="devices-title" data-help="The card punch (unit 17) and paper tape (unit 20) show what the program wrote. Tapes (units 0–7) and disks (units 8–15) hold blocks of 100 words: pick one to see it.">Other devices</h2>
           <div class="device-grid">
             <div>
               <h3>Card punch <span class="unit">unit 17</span></h3>
@@ -153,6 +152,19 @@
         </section>
       </div>
     </main>
+    <dialog class="help-dialog" id="help" aria-labelledby="help-title">
+      <header class="help-head">
+        <h2 id="help-title">
+          <span class="brand-mark"><svg class="scroll" viewBox="0 0 64 28" aria-hidden="true"><use href="#mix-scroll" /></svg><span class="brand-name">MIX</span><svg class="scroll flip" viewBox="0 0 64 28" aria-hidden="true"><use href="#mix-scroll" /></svg></span>
+          Playground guide
+        </h2>
+        <button type="button" class="quiet" data-help-close>Close <kbd>Esc</kbd></button>
+      </header>
+      <div class="help-layout">
+        <nav class="help-nav" aria-label="Guide contents" data-help-nav></nav>
+        <article class="help-body" data-help-body tabindex="0"></article>
+      </div>
+    </dialog>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <symbol id="mix-scroll" viewBox="0 0 64 28">
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">

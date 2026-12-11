@@ -1,7 +1,5 @@
 import type { StoreState } from '../state';
 
-export const TIME_NOTE = 'Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138).';
-
 const at = (line: number | null | undefined) => (line ? `line ${line}` : 'a word with no source line');
 
 /** The status line in words. */
