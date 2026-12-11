@@ -7,7 +7,7 @@ import { tags } from '@lezer/highlight';
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import type { AssembleResult, LineCount } from '../engine/protocol';
 import {
-  assemblyField, breakpointField, breakpointLines, programGutters, setAssembly, setBreakpoints, setCounts,
+  assemblyField, breakpointField, breakpointLines, markStale, programGutters, setAssembly, setBreakpoints, setCounts,
   setCurrentLine, toggleBreakpoint,
 } from './gutters';
 import { mixal } from './mixal-language';
@@ -29,6 +29,10 @@ export interface Editor {
   setBreakpoints(lines: number[]): void;
   isStale(): boolean;
   focusFirstError(): void;
+  /** The deck changed: counts dim and the current line goes, as after an edit to the text. */
+  markStale(): void;
+  /** Replaces the text, as for another program: no breakpoints, marks or counts carry over. */
+  load(text: string): void;
 }
 
 /** Diagnostics at a 1-based line and column; column 0, or a column past the line, marks the whole line. */
@@ -84,32 +88,29 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
     return true;
   };
 
-  const view = new EditorView({
-    parent,
-    state: EditorState.create({
-      doc,
-      extensions: [
-        programGutters(lineNumbers()),
-        history(),
-        drawSelection(),
-        highlightActiveLine(),
-        bracketMatching(),
-        highlightSelectionMatches(),
-        mixal,
-        syntaxHighlighting(highlight),
-        surface,
-        clearDiagnosticsOnEdit,
-        keymap.of([{ key: 'Mod-b', run: toggleOnCursorLine }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
-        EditorView.contentAttributes.of({ 'aria-label': 'MIXAL source' }),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) events.onChange?.(update.state.field(assemblyField).stale);
-          if (update.startState.field(breakpointField) !== update.state.field(breakpointField)) {
-            events.onBreakpointsChange?.(breakpointLines(update.state));
-          }
-        }),
-      ],
+  let loading = false;
+  const extensions = [
+    programGutters(lineNumbers()),
+    history(),
+    drawSelection(),
+    highlightActiveLine(),
+    bracketMatching(),
+    highlightSelectionMatches(),
+    mixal,
+    syntaxHighlighting(highlight),
+    surface,
+    clearDiagnosticsOnEdit,
+    keymap.of([{ key: 'Mod-b', run: toggleOnCursorLine }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
+    EditorView.contentAttributes.of({ 'aria-label': 'MIXAL source' }),
+    EditorView.updateListener.of((update) => {
+      if (loading) return;
+      if (update.docChanged) events.onChange?.(update.state.field(assemblyField).stale);
+      if (update.startState.field(breakpointField) !== update.state.field(breakpointField)) {
+        events.onBreakpointsChange?.(breakpointLines(update.state));
+      }
     }),
-  });
+  ];
+  const view = new EditorView({ parent, state: EditorState.create({ doc, extensions }) });
 
   return {
     view,
@@ -133,6 +134,12 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
       });
       if (first !== undefined) view.dispatch({ selection: { anchor: first }, scrollIntoView: true });
       view.focus();
+    },
+    markStale: () => view.dispatch({ effects: markStale.of(null) }),
+    load(text) {
+      loading = true;
+      view.setState(EditorState.create({ doc: text, extensions }));
+      loading = false;
     },
   };
 }

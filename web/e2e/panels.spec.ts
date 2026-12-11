@@ -6,7 +6,7 @@ async function ready(page: Page) {
 }
 
 async function setSource(page: Page, text: string) {
-  await page.locator('.cm-content').click();
+  await page.locator('#editor .cm-content').click();
   await page.keyboard.press('Control+A');
   await page.keyboard.press('Delete');
   await page.keyboard.insertText(text);

@@ -55,6 +55,8 @@ export const setCounts = StateEffect.define<LineCount[] | null>();
 /** The source line of PC, or null when it has none. */
 export const setCurrentLine = StateEffect.define<number | null>();
 export const setBreakpoints = StateEffect.define<number[]>();
+/** Something the run depends on changed outside the text (the card deck): what is shown no longer belongs to it. */
+export const markStale = StateEffect.define<null>();
 /** Toggles the breakpoint on the line holding this position, if that line holds an instruction. */
 export const toggleBreakpoint = StateEffect.define<number>();
 
@@ -76,6 +78,7 @@ export const assemblyField = StateField.define<Assembly>({
       if (e.is(setAssembly)) {
         next = { executable: lineStarts(tr.state.doc, e.value.map((l) => [l, mark] as [number, Mark])), stale: false, assembled: true };
       }
+      if (e.is(markStale) && next.assembled) next = { ...next, stale: true };
     }
     return next;
   },
@@ -120,7 +123,7 @@ export const currentLineField = StateField.define<number | null>({
     let next = tr.docChanged ? null : value;
     for (const e of tr.effects) {
       if (e.is(setCurrentLine)) next = e.value && e.value <= tr.state.doc.lines ? tr.state.doc.line(e.value).from : null;
-      if (e.is(setAssembly)) next = null;
+      if (e.is(setAssembly) || e.is(markStale)) next = null;
     }
     return next;
   },

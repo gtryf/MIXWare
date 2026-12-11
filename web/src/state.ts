@@ -79,6 +79,17 @@ export class Store {
     if (this.state.assembled && !this.state.stale) this.set({ stale: true });
   }
 
+  /** Another program: nothing on screen belongs to it yet. */
+  loadProgram(program: Program): boolean {
+    if (this.running) return false;
+    this.editor.showRun(null);
+    this.set({
+      program, assembled: null, stale: false, runStatus: 'idle', machine: null, output: {}, messages: [],
+      breakpoints: [], notice: null, lastRunMs: null,
+    });
+    return true;
+  }
+
   setInputs(inputs: Inputs): void {
     this.set({ program: { ...this.state.program, inputs } });
     this.sourceChanged();

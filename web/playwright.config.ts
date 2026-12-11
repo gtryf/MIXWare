@@ -10,5 +10,9 @@ export default defineConfig({
     url: 'http://localhost:4173',
     reuseExistingServer: true,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /speed\.spec/ },
+    // The speed gate runs after the rest, alone: tests running beside it would slow it down.
+    { name: 'speed', use: { ...devices['Desktop Chrome'] }, testMatch: /speed\.spec/, dependencies: ['chromium'] },
+  ],
 });

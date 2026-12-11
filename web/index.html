@@ -8,6 +8,33 @@
   <body>
     <header class="top">
       <h1>MIX Playground</h1>
+      <div class="programs" id="programs">
+        <label>Program <select data-program-select></select></label>
+        <span class="storage-label" data-storage-label></span>
+        <button type="button" data-program-new>New</button>
+        <button type="button" data-program-save-as>Save a copy</button>
+        <button type="button" data-program-rename>Rename</button>
+        <button type="button" data-program-delete>Delete</button>
+        <button type="button" data-share>Copy link</button>
+        <button type="button" data-open-folder hidden>Open folder</button>
+        <button type="button" data-use-browser hidden>Use browser storage</button>
+        <span class="save-state" data-save-state aria-live="polite"></span>
+        <form class="inline-dialog" data-name-form hidden>
+          <label><span data-name-title>Name</span> <input type="text" autocomplete="off" spellcheck="false" maxlength="80" /></label>
+          <button type="submit">OK</button>
+          <button type="button" data-name-cancel>Cancel</button>
+          <span class="error" data-name-error role="alert"></span>
+        </form>
+        <div class="inline-dialog" data-confirm role="group" aria-label="Confirm delete" hidden>
+          Delete <span data-confirm-name></span>?
+          <button type="button" data-confirm-yes>Delete</button>
+          <button type="button" data-confirm-no>Cancel</button>
+        </div>
+        <div class="inline-dialog share-result" data-share-result hidden>
+          <input type="text" readonly aria-label="Share link" />
+          <span data-share-note role="status"></span>
+        </div>
+      </div>
       <div class="toolbar" role="toolbar" aria-label="Machine">
         <button type="button" data-action="assemble">Assemble</button>
         <button type="button" data-action="run" title="Ctrl+Enter">Run</button>
@@ -31,6 +58,11 @@
     <main class="layout">
       <section class="source" aria-label="Source">
         <div id="editor"></div>
+        <details class="deck" id="deck" open>
+          <summary>Card deck <span class="unit">unit 16 · 80 columns a card</span> <span class="unit" data-deck-count></span></summary>
+          <div data-deck-editor></div>
+          <p class="deck-position" data-deck-position aria-live="off"></p>
+        </details>
       </section>
       <div class="panels">
         <section class="panel printer" id="printer" aria-labelledby="printer-title">

@@ -1,4 +1,3 @@
-import primes from '../../Examples/primes.mixal?raw';
 import { createEditor } from './editor/editor';
 import { WorkerMachineClient } from './engine/machine-client';
 import { Store } from './state';
@@ -10,17 +9,23 @@ import { RegistersPanel } from './ui/registers';
 import { renderStatus } from './ui/status';
 import { bindTerminal, renderTerminal } from './ui/terminal';
 import { bindKeys, bindToolbar, renderToolbar } from './ui/toolbar';
+import { createDeck } from './ui/deck';
+import { deckInputs, Programs } from './ui/programs';
 import './styles.css';
 
 const status = document.querySelector<HTMLElement>('#status')!;
 const announce = document.querySelector<HTMLElement>('#announce')!;
 
 let store: Store;
+let programs: Programs;
 let breakpoints: number[] = [];
 
 const client = new WorkerMachineClient((message) => store.machineRestarted(message));
-const editor = createEditor(document.querySelector<HTMLElement>('#editor')!, primes, {
-  onChange: () => store.sourceChanged(),
+const editor = createEditor(document.querySelector<HTMLElement>('#editor')!, '', {
+  onChange: () => {
+    store.sourceChanged();
+    programs.edited();
+  },
   onBreakpointsChange: (lines) => {
     const added = lines.find((l) => !breakpoints.includes(l));
     const removed = breakpoints.find((l) => !lines.includes(l));
@@ -29,7 +34,24 @@ const editor = createEditor(document.querySelector<HTMLElement>('#editor')!, pri
     void store.breakpointsChanged(lines);
   },
 });
-store = new Store(client, editor, { name: 'primes', inputs: {} });
+store = new Store(client, editor, { name: '', inputs: {} });
+const deck = createDeck(document.querySelector<HTMLElement>('#deck')!, (text) => {
+  store.setInputs(text ? { 16: text } : {});
+  editor.markStale();
+  programs.edited();
+});
+programs = new Programs(document.querySelector<HTMLElement>('#programs')!, {
+  getSource: () => editor.getSource(),
+  getDeck: () => deck.getText(),
+  running: () => store.running,
+  show(program) {
+    editor.load(program.source);
+    deck.setText(program.inputs['16'] ?? '');
+    breakpoints = [];
+    store.loadProgram({ name: program.name, inputs: deckInputs(program) });
+  },
+});
+const opened = programs.start();
 
 const el = (id: string) => document.getElementById(id)!;
 const registers = new RegistersPanel(el('registers'));
@@ -41,9 +63,10 @@ const buttons = bindToolbar(document.querySelector<HTMLElement>('.toolbar')!, st
 bindKeys(document, store);
 renderToolbar(buttons, { ...store.state, runStatus: 'running' });   // nothing works until the engine is up
 
-client.whenReady().then(
+Promise.all([client.whenReady(), opened]).then(
   () => {
     store.subscribe((s) => {
+      programs.render();
       renderStatus(status, s);
       renderToolbar(buttons, s);
       renderPrinter(el('printer'), s.output[18] ?? '');

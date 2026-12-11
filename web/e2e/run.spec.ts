@@ -6,7 +6,7 @@ async function ready(page: Page) {
 }
 
 async function setSource(page: Page, text: string) {
-  await page.locator('.cm-content').click();
+  await page.locator('#editor .cm-content').click();
   await page.keyboard.press('Control+A');
   await page.keyboard.press('Delete');
   await page.keyboard.insertText(text);
@@ -40,7 +40,7 @@ test('the time grows while a run goes on; Stop answers within 500 ms and Run goe
 test('stepping moves the current line, and Run then halts', async ({ page }) => {
   await ready(page);
   await setSource(page, ' NOP\n NOP\n NOP\n HLT\n END 0\n');
-  const pcLine = page.locator('.cm-line.cm-pc-line');
+  const pcLine = page.locator('#editor .cm-line.cm-pc-line');
   for (const line of [2, 3, 4]) {
     await page.locator('[data-action="step"]').click();
     await expect(statusText(page)).toHaveText(`Paused at line ${line}.`);

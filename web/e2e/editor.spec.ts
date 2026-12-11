@@ -8,7 +8,7 @@ async function ready(page: Page) {
 // CodeMirror hides its gutters from assistive technology, so the markers are found by their label;
 // the keyboard way to a breakpoint is Ctrl+B.
 async function setSource(page: Page, text: string) {
-  await page.locator('.cm-content').click();
+  await page.locator('#editor .cm-content').click();
   await page.keyboard.press('Control+A');
   await page.keyboard.press('Delete');
   await page.keyboard.insertText(text);
@@ -34,7 +34,7 @@ test('a breakpoint goes only on code, and moves when a line is inserted above it
   await onHlt.click();
   await expect(onHlt).toHaveAttribute('aria-pressed', 'true');
 
-  await page.locator('.cm-line').first().click();
+  await page.locator('#editor .cm-line').first().click();
   await page.keyboard.press('Home');
   await page.keyboard.insertText('* new line\n');
   await expect(page.locator('[data-status-text]')).toHaveText('Source changed — Run or Step will assemble again.');
@@ -46,7 +46,7 @@ test('Ctrl+B toggles the breakpoint on the cursor line', async ({ page }) => {
   await setSource(page, ' NOP\n HLT\n END 0\n');
   await page.locator('[data-action="assemble"]').click();
   await expect(page.locator('[data-status-text]')).toHaveText('Assembled. Ready to run.');
-  await page.locator('.cm-line').nth(1).click();
+  await page.locator('#editor .cm-line').nth(1).click();
   await page.keyboard.press('Control+b');
   await expect(page.locator('.cm-breakpoint-gutter button[aria-label="Breakpoint on line 2"]')).toHaveAttribute('aria-pressed', 'true');
 });
