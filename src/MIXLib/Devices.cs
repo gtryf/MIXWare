@@ -448,7 +448,7 @@ namespace MIXLib
                     if (M == 0)
                     {
                         StreamWriter writer = new StreamWriter(Store);
-                        writer.WriteLine("============ PAGE BREAK ============");
+                        writer.Write('\f');
                         writer.Flush();
                     }
                 }

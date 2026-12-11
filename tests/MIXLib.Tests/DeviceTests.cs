@@ -360,6 +360,15 @@ namespace MIXLib.Tests
             Assert.StartsWith("AB", Encoding.ASCII.GetString(store.ToArray()));
         }
 
+        // IOC 0 skips the printer to the top of the next page (section 1.3.1): a page eject, not a printed line.
+        [Fact]
+        public void IocZeroEjectsThePrinterPageWithAFormFeed()
+        {
+            var store = new MemoryStream(); m.RedirectDevice(18, store);
+            Ioc(0, 18);
+            Assert.Equal("\f", Encoding.ASCII.GetString(store.ToArray()));
+        }
+
         [Fact]
         public void ThePrinterHasNoStoreUntilAHostGivesOne() =>
             Assert.Equal("NAME: LINE_PRINTER; BLOCK SIZE: 24; BACKING STORE: N/A", new MIXMachine().GetDeviceInfo(18));
