@@ -21,6 +21,29 @@ namespace MIXLib.Tests
             Assert.Equal(StopReason.Halted, m.Run());
             Assert.Equal(2, m.ExecutionTime);
         }
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-5)]
+        public void AnEmptyBudgetOnAStoppedMachineOnlyReportsWhy(int budget) {
+            var m = Run(" NOP\n HLT", x => x.Messages = new StringWriter(), steps: 0);
+            m.Run();
+            Assert.Equal(StopReason.Halted, m.Run(budget));
+            Assert.False(m.Running);
+            Assert.Equal(2, m.PC);
+            Assert.Equal(2, m.ExecutionTime);
+        }
+        [Fact] public void AnEmptyBudgetOnARunningMachineReportsBudget() {
+            var m = Run(" JMP 0", x => x.Messages = new StringWriter(), steps: 0);
+            m.Run(10);
+            Assert.Equal(StopReason.Budget, m.Run(0));
+            Assert.True(m.Running);
+            Assert.Equal(10, m.ExecutionTime);
+        }
+        // Time adds up across budgeted runs, so it is as wide as the profile counters.
+        [Fact] public void TheTimeIsALong() {
+            var m = Run(" NOP", x => x.Messages = new StringWriter());
+            Assert.IsType<long>(m.ExecutionTime);
+        }
         [Fact] public void ResetStatisticsZeroesTheTime() {
             var m = Run(" NOP\n HLT", x => x.Messages = new StringWriter(), steps: 0);
             m.Run(); m.ResetStatistics();

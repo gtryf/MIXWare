@@ -217,15 +217,20 @@ namespace MIXLib
         }
 
         private List<int> Breakpoints { get; set; }
-        public int ExecutionTime { get; private set; }
+        public long ExecutionTime { get; private set; }
 
         /// <summary>
         /// Executes up to <paramref name="maxSteps"/> instructions while the machine runs. Returns
         /// Budget, with the machine still running, when the budget ran out; otherwise why it stopped.
+        /// A budget of zero or less executes nothing and changes nothing: it returns Budget if the
+        /// machine is running and why it last stopped if not.
         /// The execution time is kept across runs: see ResetStatistics.
         /// </summary>
         public StopReason Run(int maxSteps = int.MaxValue)
         {
+            if (maxSteps <= 0)
+                return Running ? StopReason.Budget : LastStop;
+
             Running = true;
 
             for (int n = 0; Running && n < maxSteps; n++)

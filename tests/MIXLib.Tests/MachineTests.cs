@@ -423,7 +423,7 @@ namespace MIXLib.Tests
         {
             var m = Run(" ADD 2000", x => { x.A.Value = MIXWord.MaxValue; x.Memory[2000] = new MIXWord(2); });
             Assert.True(m.Overflow);
-            int time = m.ExecutionTime;
+            long time = m.ExecutionTime;
             m.Memory[3999] = Word(1, 46, 56, 0, 3, 39);   // JNOV 3000 with the toggle on: not taken, toggle off
             m.PC = 3999;
             m.Running = true;
