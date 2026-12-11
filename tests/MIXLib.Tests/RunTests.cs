@@ -26,6 +26,16 @@ namespace MIXLib.Tests
             m.Run(); m.ResetStatistics();
             Assert.Equal(0, m.ExecutionTime);
         }
+        [Fact] public void TheProfileCountsEachLocation() {
+            var m = Run(" ENT1 3\nL DEC1 1\n J1P L\n MOVE 1000(2)\n HLT", x => { x.Messages = new StringWriter(); x.I[0].Value = 0; }, steps: 0);
+            m.Run();
+            Assert.Equal(new long[] { 1, 3, 3, 1, 1 }, m.ExecutionCounts.Take(5));
+            Assert.Equal(new long[] { 1, 3, 3, 5, 1 }, m.ExecutionUnits.Take(5));   // MOVE 2 words: 1 + 2*2
+            Assert.Equal(m.ExecutionTime, m.ExecutionUnits.Sum());
+            m.ResetStatistics();
+            Assert.All(m.ExecutionCounts, c => Assert.Equal(0, c));
+            Assert.All(m.ExecutionUnits, u => Assert.Equal(0, u));
+        }
         [Fact] public void RunningDoesNotChangeTheAssembledImage() {
             var p = Assemble(" ORIG 100\nEXIT JMP *\n ORIG 0\nSTART STJ EXIT\n HLT\n END START\n");
             var m = new MIXMachine { Messages = new StringWriter() };

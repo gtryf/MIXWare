@@ -46,6 +46,8 @@ namespace MIXLib
 
             Running = false;
             ExecutionTime = 0;
+            ExecutionCounts = new long[4000];
+            ExecutionUnits = new long[4000];
         }
 
         #endregion
@@ -185,7 +187,18 @@ namespace MIXLib
             return Running ? StopReason.Budget : LastStop;
         }
 
-        public void ResetStatistics() => ExecutionTime = 0;
+        /// <summary>How many times the instruction at each location has been executed.</summary>
+        public long[] ExecutionCounts { get; private set; }
+
+        /// <summary>The units of time spent on the instruction at each location; they add up to ExecutionTime.</summary>
+        public long[] ExecutionUnits { get; private set; }
+
+        public void ResetStatistics()
+        {
+            ExecutionTime = 0;
+            Array.Clear(ExecutionCounts, 0, ExecutionCounts.Length);
+            Array.Clear(ExecutionUnits, 0, ExecutionUnits.Length);
+        }
 
         public void AddBreakpoint(int location) => Breakpoints.Add(location);
 
@@ -331,7 +344,10 @@ namespace MIXLib
                         Running = false;
                 }
                 // MOVE takes one unit plus two for each word moved.
-                ExecutionTime += ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
+                int units = ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
+                ExecutionTime += units;
+                ExecutionCounts[at]++;
+                ExecutionUnits[at] += units;
             }
 
             if (LastStop == StopReason.None && Breakpoints.Contains(PC))
