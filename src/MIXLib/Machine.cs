@@ -64,6 +64,8 @@ namespace MIXLib
 
         public void LoadDeck()
         {
+            // GO is a fresh start: the time and profile are those of this run alone.
+            ResetStatistics();
             var inInstr = instructionTable.Find(i => i.Name == "IN");
             stopAtCurrent = null;
             stopAtCurrentMessage = null;

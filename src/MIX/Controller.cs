@@ -205,7 +205,6 @@ namespace MIX
             FileStream deckStream = new FileStream(deck, FileMode.Open);
             machine.RedirectDevice(MIXMachine.CARD_READER, deckStream);
             machine.LoadDeck();
-            machine.ResetStatistics();
             deckStream.Close();
             machine.RedirectDevice(MIXMachine.CARD_READER, null);
         }
