@@ -57,7 +57,7 @@ namespace MIXLib
         public void LoadImage(List<MemoryCell> dump)
         {
             foreach (var c in dump)
-                Memory[c.Location] = c.Contents;
+                Memory[c.Location] = new MIXWord(c.Contents);
         }
 
         public void LoadDeck()
@@ -170,15 +170,22 @@ namespace MIXLib
         private List<int> Breakpoints { get; set; }
         public int ExecutionTime { get; private set; }
 
-        public void Run()
+        /// <summary>
+        /// Executes up to <paramref name="maxSteps"/> instructions while the machine runs. Returns
+        /// Budget, with the machine still running, when the budget ran out; otherwise why it stopped.
+        /// The execution time is kept across runs: see ResetStatistics.
+        /// </summary>
+        public StopReason Run(int maxSteps = int.MaxValue)
         {
-            if (!Running)
-                Running = true;
+            Running = true;
 
-            ExecutionTime = 0;
-            while (Running && PC < 4000)
+            for (int n = 0; Running && n < maxSteps; n++)
                 Step();
+
+            return Running ? StopReason.Budget : LastStop;
         }
+
+        public void ResetStatistics() => ExecutionTime = 0;
 
         public void AddBreakpoint(int location) => Breakpoints.Add(location);
 
