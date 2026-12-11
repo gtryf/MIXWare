@@ -32,7 +32,7 @@ describe('the MIXAL mode', () => {
 
   it('reads a comment line, a local label, a pseudo-operation and an unknown operation', () => {
     expect(tokens('* Program P')).toEqual([['* Program P', 'comment']]);
-    expect(tokens('2H INC1 1')[0]).toEqual(['2H', 'def']);
+    expect(tokens('2H INC1 1')[0]).toEqual(['2H', 'localLabel']);
     expect(tokens('L EQU 500')[1]).toEqual(['EQU', 'builtin']);
     expect(tokens(' FOO 1')[0]).toEqual(['FOO', 'invalid']);
   });

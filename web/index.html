@@ -6,26 +6,32 @@
     <title>MIX Playground</title>
   </head>
   <body>
-    <main>
+    <header class="top">
       <h1>MIX Playground</h1>
-      <p id="engine-status" role="status">Starting the engine…</p>
-      <p>
-        <button id="run-p" type="button" disabled>Run Program P</button>
-        <span id="run-p-result"></span>
-      </p>
-      <p>
-        <button id="loop" type="button" disabled>Run L JMP L</button>
-        <button id="stop" type="button" disabled>Stop</button>
-        <span id="loop-result"></span>
-      </p>
-      <section aria-label="Source">
-        <p><button id="assemble" type="button" disabled>Assemble</button> <span id="assemble-result"></span></p>
+      <div class="toolbar" role="toolbar" aria-label="Machine">
+        <button type="button" data-action="assemble">Assemble</button>
+        <button type="button" data-action="run" title="Ctrl+Enter">Run</button>
+        <button type="button" data-action="run-to-end" title="Run, ignoring breakpoints">Run to end</button>
+        <button type="button" data-action="step" title="Ctrl+Shift+Enter">Step</button>
+        <button type="button" data-action="stop" title="Escape">Stop</button>
+        <button type="button" data-action="reset">Reset</button>
+      </div>
+      <div class="status" id="status">
+        <span data-status-text role="status" aria-live="polite">Starting the engine…</span>
+        <span data-status-time hidden>
+          <span data-time-value title="Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138)."></span>
+          <details class="time-note">
+            <summary>what is counted</summary>
+            Instruction units only; idle time on I/O and HLT is not counted (TAOCP p.138).
+          </details>
+        </span>
+      </div>
+      <div class="visually-hidden" aria-live="polite" id="announce"></div>
+    </header>
+    <main class="layout">
+      <section class="source" aria-label="Source">
         <div id="editor"></div>
       </section>
-      <p>
-        <button id="tick" type="button">Count</button>
-        <output id="ticks">0</output>
-      </p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

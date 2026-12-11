@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbf8;
+  --fg: #1d1d1b;
+  --muted: #6b6b66;
+  --line: #d9d8d2;
+  --panel: #ffffff;
+  --accent: #1f5fa8;
+  --gutter: #f3f2ee;
+  --active-line: rgba(31, 95, 168, 0.06);
+  --selection: rgba(31, 95, 168, 0.2);
+  --tok-comment: #8a5a12;
+  --tok-label: #0b57a4;
+  --tok-pseudo: #6f42c1;
+  --tok-op: #8b1f8f;
+  --tok-number: #116329;
+  --tok-string: #a3341a;
+  --tok-invalid: #c0392b;
+  --mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161614;
+    --fg: #e8e6df;
+    --muted: #a3a19a;
+    --line: #3a3935;
+    --panel: #1f1e1b;
+    --accent: #7fb0ea;
+    --gutter: #1a1917;
+    --active-line: rgba(127, 176, 234, 0.08);
+    --selection: rgba(127, 176, 234, 0.25);
+    --tok-comment: #d1a45f;
+    --tok-label: #8cc0f5;
+    --tok-pseudo: #c4a7f2;
+    --tok-op: #e39ae6;
+    --tok-number: #8bd49c;
+    --tok-string: #f0a08a;
+    --tok-invalid: #ff7b6b;
+  }
+}
+
+body { margin: 0; }
+
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem;
+  padding: 0.6rem 1rem; border-bottom: 1px solid var(--line);
+}
+.top h1 { font-size: 1.1rem; margin: 0; }
+.toolbar { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.toolbar button { font: inherit; padding: 0.3rem 0.7rem; }
+.status { display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap; }
+.status [data-time-value] { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.time-note { display: inline; color: var(--muted); font-size: 0.85em; }
+.time-note summary { cursor: pointer; }
+
+.layout { padding: 0.75rem 1rem; }
+.source .cm-editor { border: 1px solid var(--line); background: var(--panel); height: 70vh; }
+.source .cm-scroller { font-family: var(--mono); }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

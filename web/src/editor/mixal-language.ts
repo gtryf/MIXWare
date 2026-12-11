@@ -53,7 +53,7 @@ const tokenBase: Tokenizer = (stream, state) => {
 const loc: Tokenizer = (stream, state) => {
   state.tokenize = op;
   if (!stream.eatWhile(/[0-9A-Za-z]/)) return state.tokenize(stream, state);   // no label
-  return /\d[Hh]/.test(stream.current()) ? 'def' : 'identifier';
+  return /\d[Hh]/.test(stream.current()) ? 'localLabel' : 'identifier';
 };
 
 const op: Tokenizer = (stream, state) => {
@@ -116,7 +116,7 @@ export const mixalParser: StreamParser<MixalState> = {
   },
   tokenTable: {
     comment: tags.lineComment,
-    def: tags.definition(tags.labelName),
+    localLabel: tags.definition(tags.labelName),   // 'def' in 2018; renamed, as CodeMirror 6 reserves that name
     identifier: tags.variableName,
     builtin: tags.processingInstruction,
     keyword: tags.keyword,

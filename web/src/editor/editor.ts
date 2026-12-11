@@ -1,8 +1,9 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
-import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, bracketMatching, syntaxHighlighting } from '@codemirror/language';
 import { diagnosticCount, forEachDiagnostic, lintKeymap, setDiagnostics, setDiagnosticsEffect, type Diagnostic } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { EditorState, type Text } from '@codemirror/state';
+import { tags } from '@lezer/highlight';
 import { EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import type { AssembleResult, LineCount } from '../engine/protocol';
 import {
@@ -51,6 +52,27 @@ export function toDiagnostics(doc: Text, result: AssembleResult): Diagnostic[] {
   ].filter((d): d is Diagnostic => d !== null);
 }
 
+// Colours come from the page's custom properties, so light and dark follow the reader's system theme.
+const highlight = HighlightStyle.define([
+  { tag: tags.lineComment, color: 'var(--tok-comment)' },
+  { tag: [tags.labelName, tags.definition(tags.labelName)], color: 'var(--tok-label)' },
+  { tag: tags.processingInstruction, color: 'var(--tok-pseudo)' },
+  { tag: tags.keyword, color: 'var(--tok-op)' },
+  { tag: tags.number, color: 'var(--tok-number)' },
+  { tag: tags.string, color: 'var(--tok-string)' },
+  { tag: tags.invalid, color: 'var(--tok-invalid)', textDecoration: 'underline wavy' },
+]);
+
+const surface = EditorView.theme({
+  '&': { color: 'var(--fg)', backgroundColor: 'var(--panel)' },
+  '.cm-content': { caretColor: 'var(--fg)' },
+  '.cm-cursor': { borderLeftColor: 'var(--fg)' },
+  '.cm-gutters': { backgroundColor: 'var(--gutter)', color: 'var(--muted)', borderRight: '1px solid var(--line)' },
+  '.cm-activeLine': { backgroundColor: 'var(--active-line)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--active-line)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'var(--selection)' },
+});
+
 // Error marks belong to the text they were made for: any edit clears them.
 const clearDiagnosticsOnEdit = EditorState.transactionExtender.of((tr) =>
   tr.docChanged && diagnosticCount(tr.startState) > 0 ? { effects: setDiagnosticsEffect.of([]) } : null,
@@ -74,7 +96,8 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
         bracketMatching(),
         highlightSelectionMatches(),
         mixal,
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+        syntaxHighlighting(highlight),
+        surface,
         clearDiagnosticsOnEdit,
         keymap.of([{ key: 'Mod-b', run: toggleOnCursorLine }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
         EditorView.contentAttributes.of({ 'aria-label': 'MIXAL source' }),
