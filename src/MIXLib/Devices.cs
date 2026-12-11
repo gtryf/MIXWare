@@ -37,6 +37,9 @@ namespace MIXLib
 
         protected virtual void StoreChanged() { }
 
+        // Throws when the device cannot work with the store; called before the store is taken.
+        protected virtual void CheckStore(Stream store) { }
+
         /// <summary>
         /// The device's block size in MIX words
         /// </summary>
@@ -49,6 +52,7 @@ namespace MIXLib
         protected MIXDevice(MIXMachine machine, string name, Stream store, byte blockSize)
         {
             Name = name;
+            CheckStore(store);
             Store = store;
             BlockSize = blockSize;
             Machine = machine;
@@ -56,6 +60,7 @@ namespace MIXLib
 
         public void Redirect(Stream newStore)
         {
+            CheckStore(newStore);
             if (Store != null) Store.Close();
             Store = newStore;
         }
@@ -138,6 +143,13 @@ namespace MIXLib
 
         protected long BlockBytes => BlockSize * WORD_BYTES;
 
+        // Tapes rewind and skip blocks, and disks go to any block, so their store must seek.
+        protected override void CheckStore(Stream store)
+        {
+            if (store != null && !store.CanSeek)
+                throw new ArgumentException(string.Format("{0}: the backing store must support seeking.", Name));
+        }
+
         protected void WriteBlock(int M)
         {
             for (int i = 0; i < BlockSize; i++)
@@ -152,12 +164,11 @@ namespace MIXLib
         protected void ReadBlock(int M)
         {
             byte[] block = new byte[BlockBytes];
-            long start = Store.CanSeek ? Store.Position : 0;
+            long start = Store.Position;
             Store.ReadAtLeast(block, block.Length, false);
 
             // A short read still moves the store on by a whole block.
-            if (Store.CanSeek)
-                Store.Position = start + BlockBytes;
+            Store.Position = start + BlockBytes;
 
             // The block holds a sign byte of 0 or 1 and five bytes below 64 for each word.
             var words = new MIXWord[BlockSize];
@@ -168,8 +179,7 @@ namespace MIXLib
                 if (buffer[0] > 1 || buffer.Skip(1).Any(b => b > 63))
                 {
                     // Nothing is read: the store goes back to the block and the IN stays to be executed.
-                    if (Store.CanSeek)
-                        Store.Position = start;
+                    Store.Position = start;
                     Machine.StopAtCurrentInstruction(StopReason.Fault, string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
                     return;
                 }

@@ -62,6 +62,22 @@ namespace MIXLib.Tests
             Assert.True(Same(1000, 2200));
         }
 
+        sealed class ForwardOnlyStream : MemoryStream
+        {
+            public override bool CanSeek => false;
+        }
+
+        // A block that could not be read again after a stop would be lost, and tapes and disks seek anyway.
+        [Theory]
+        [InlineData(Tape)]
+        [InlineData(Disk)]
+        public void ATapeOrDiskRefusesAStoreThatCannotSeek(int unit)
+        {
+            var before = m.GetDeviceInfo(unit);
+            Assert.Throws<ArgumentException>(() => m.RedirectDevice(unit, new ForwardOnlyStream()));
+            Assert.Equal(before, m.GetDeviceInfo(unit));
+        }
+
         // A tape that holds anything but MIX words stops the machine and leaves memory as it was.
         [Fact]
         public void ATapeHoldingOtherBytesStopsTheMachine()
