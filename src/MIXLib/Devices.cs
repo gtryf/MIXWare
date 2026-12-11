@@ -67,17 +67,11 @@ namespace MIXLib
 
         protected string MIXWordToString(MIXWord w)
         {
-            string result = "";
-
+            var chars = new char[5];
             for (byte i = 1; i < 6; i++)
-            {
-                var ch = from c in MIXMachine.CHAR_TABLE
-                         where w[i] == c.Value
-                         select c.Key;
-                result += ch.DefaultIfEmpty('█').First().ToString();
-            }
+                chars[i - 1] = MIXMachine.CODE_TO_CHAR[w[i]];
 
-            return result;
+            return new string(chars);
         }
 
         // Stores one line of input as a block: cut or padded to the block size,

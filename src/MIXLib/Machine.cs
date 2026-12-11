@@ -19,6 +19,7 @@ namespace MIXLib
         public MIXMachine()
         {
             MakeInstructionTable();
+            MakeExecutors();
             InitMachine();
             InitDevices();
         }
@@ -89,14 +90,7 @@ namespace MIXLib
             Run();
         }
 
-        public InstructionInfo Disassemble(MIXWord w)
-        {
-            var first = INSTRUCTION_LIST.Find(l => l.OpCode == w[5]);
-            if (first == INSTRUCTION_LIST.FindLast(l => l.OpCode == w[5]))
-                return first;
-            else
-                return INSTRUCTION_LIST.Find(l => l.OpCode == w[5] && l.DefaultField == w[4]);
-        }
+        public InstructionInfo Disassemble(MIXWord w) => DISASSEMBLY[w[5] * 64 + w[4]];
 
         #endregion
 
@@ -362,15 +356,12 @@ namespace MIXLib
             }
 
             InstructionInfo ii = info;
-            var ilist = from i in instructionTable
-                        where i.Name == ii.Name
-                        select i;
+            var instr = executors[w[5] * 64 + w[4]];
 
-            if (ilist.Count() == 0)
+            if (instr == null)
                 Stop(StopReason.Fault, string.Format("Instruction not found: '{0}'", ii.Name));
             else
             {
-                var instr = ilist.ElementAt(0);
                 int at = PC, j = J.Value;
                 bool overflow = Overflow;
                 jumpTaken = false;
@@ -449,6 +440,22 @@ namespace MIXLib
         #region Instructions
 
         private List<MIXInstruction> instructionTable;
+
+        // What executes the instruction at C * 64 + F: the first entry of the table with the
+        // name Disassemble gives, or null.
+        private MIXInstruction[] executors;
+
+        private void MakeExecutors()
+        {
+            var byName = new Dictionary<string, MIXInstruction>();
+            foreach (var i in instructionTable)
+                byName.TryAdd(i.Name, i);
+
+            executors = new MIXInstruction[64 * 64];
+            for (int k = 0; k < executors.Length; k++)
+                if (DISASSEMBLY[k] is InstructionInfo info)
+                    executors[k] = byName.GetValueOrDefault(info.Name);
+        }
 
         private void MakeInstructionTable()
         {
@@ -2272,12 +2279,48 @@ namespace MIXLib
         static MIXMachine()
         {
             MakeCharTable();
+            MakeCodeToChar();
             MakeInstructionList();
+            MakeDisassembly();
+        }
+
+        // The instruction for each C and F, at C * 64 + F: the only entry for its C, whatever
+        // F is, or the entry whose default field is F; null for none.
+        private static InstructionInfo[] DISASSEMBLY;
+
+        private static void MakeDisassembly()
+        {
+            DISASSEMBLY = new InstructionInfo[64 * 64];
+            for (int c = 0; c < 64; c++)
+            {
+                var first = INSTRUCTION_LIST.Find(l => l.OpCode == c);
+                bool only = first == INSTRUCTION_LIST.FindLast(l => l.OpCode == c);
+                for (int f = 0; f < 64; f++)
+                    DISASSEMBLY[c * 64 + f] = only ? first : INSTRUCTION_LIST.Find(l => l.OpCode == c && l.DefaultField == f);
+            }
         }
 
         #region Character Table
 
         public static Dictionary<char, byte> CHAR_TABLE;
+
+        // The character for each code: the first entry of CHAR_TABLE that has it, or '█' for none.
+        internal static char[] CODE_TO_CHAR;
+
+        private static void MakeCodeToChar()
+        {
+            CODE_TO_CHAR = new char[64];
+            var found = new bool[64];
+            foreach (var entry in CHAR_TABLE)
+                if (entry.Value < 64 && !found[entry.Value])
+                {
+                    CODE_TO_CHAR[entry.Value] = entry.Key;
+                    found[entry.Value] = true;
+                }
+            for (int code = 0; code < 64; code++)
+                if (!found[code])
+                    CODE_TO_CHAR[code] = '█';
+        }
 
         private static void MakeCharTable()
         {
