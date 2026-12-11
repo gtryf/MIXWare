@@ -147,6 +147,26 @@ namespace MIXLib
         #region Execution
 
         public bool Running { get; set; }
+
+        /// <summary>Where every engine and device message goes. Console.Error unless the host sets another writer.</summary>
+        public TextWriter Messages { get; set; } = Console.Error;
+
+        /// <summary>Why the last Step stopped the machine, or None if it did not.</summary>
+        public StopReason LastStop { get; private set; }
+
+        /// <summary>The message that came with the last stop, or null when it had none.</summary>
+        public string LastStopMessage { get; private set; }
+
+        internal void Report(string message) => Messages?.WriteLine(message);
+
+        internal void Stop(StopReason reason, string message)
+        {
+            Running = false;
+            LastStop = reason;
+            LastStopMessage = message;
+            if (message != null)
+                Report(message);
+        }
         private List<int> Breakpoints { get; set; }
         public int ExecutionTime { get; private set; }
 
@@ -235,11 +255,13 @@ namespace MIXLib
 
         public void Step()
         {
+            LastStop = StopReason.None;
+            LastStopMessage = null;
+
             // After a jump outside memory, or a set pc, there is no instruction to execute.
             if (PC < 0 || PC > 3999)
             {
-                Console.Error.WriteLine(string.Format("No instruction at {0}", PC));
-                Running = false;
+                Stop(StopReason.Fault, string.Format("No instruction at {0}", PC));
                 return;
             }
 
@@ -254,16 +276,14 @@ namespace MIXLib
             // (FADD, FSUB, FMUL, FDIV, FCMP), which this machine does not have.
             if (info == null || (w[4] == 6 && ((w[5] >= 1 && w[5] <= 4) || w[5] == 56)))
             {
-                Console.Error.WriteLine(string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
-                Running = false;
+                Stop(StopReason.Fault, string.Format("Undefined instruction at {0:0000}: C = {1}, F = {2}", PC, w[5], w[4]));
                 return;
             }
 
             string fault = UndefinedOperand(w);
             if (fault != null)
             {
-                Console.Error.WriteLine(string.Format("{0} at {1:0000}", fault, PC));
-                Running = false;
+                Stop(StopReason.Fault, string.Format("{0} at {1:0000}", fault, PC));
                 return;
             }
 
@@ -273,7 +293,7 @@ namespace MIXLib
                         select i;
 
             if (ilist.Count() == 0)
-                Console.Error.WriteLine(string.Format("Instruction not found: '{0}'", ii.Name));
+                Stop(StopReason.Fault, string.Format("Instruction not found: '{0}'", ii.Name));
             else
             {
                 var instr = ilist.ElementAt(0);
@@ -291,23 +311,24 @@ namespace MIXLib
                 {
                     if (jumpTaken)
                     {
-                        Console.Error.WriteLine(string.Format("Jump to {0} out of range at {1:0000}", PC, at));
+                        string message = string.Format("Jump to {0} out of range at {1:0000}", PC, at);
                         PC = at;
                         J.Value = j;
                         Overflow = overflow;
-                        Running = false;
+                        Stop(StopReason.Fault, message);
                         return;
                     }
                     if (ii.Name != "HLT")
-                        Console.Error.WriteLine(string.Format("Ran past location 3999 at {0:0000}", at));
-                    Running = false;
+                        Stop(StopReason.Fault, string.Format("Ran past location 3999 at {0:0000}", at));
+                    else
+                        Running = false;
                 }
                 // MOVE takes one unit plus two for each word moved.
                 ExecutionTime += ii.Time + (ii.Name == "MOVE" ? 2 * w[4] : 0);
             }
 
-            if (Breakpoints.Contains(PC))
-                Running = false;
+            if (LastStop == StopReason.None && Breakpoints.Contains(PC))
+                Stop(StopReason.Breakpoint, null);
         }
 
         #endregion
@@ -2039,7 +2060,7 @@ namespace MIXLib
                     {
                         PC++;
 
-                        Running = false;
+                        Stop(StopReason.Halted, null);
                     }),
 
                 #endregion

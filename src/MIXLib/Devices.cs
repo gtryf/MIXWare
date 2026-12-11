@@ -95,7 +95,7 @@ namespace MIXLib
                     if (MIXMachine.CHAR_TABLE.TryGetValue(char.ToUpperInvariant(c), out var code))
                         w[i] = code;
                     else
-                        Console.Error.WriteLine(string.Format("{0}: '{1}' is not a MIX character, read as a blank.", Name, c));
+                        Machine.Report(string.Format("{0}: '{1}' is not a MIX character, read as a blank.", Name, c));
                 }
 
                 Machine.Memory[M + j] = w;
@@ -173,8 +173,7 @@ namespace MIXLib
                 Array.Copy(block, i * WORD_BYTES, buffer, 0, WORD_BYTES);
                 if (buffer[0] > 1 || buffer.Skip(1).Any(b => b > 63))
                 {
-                    Console.Error.WriteLine(string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
-                    Machine.Running = false;
+                    Machine.Stop(StopReason.Fault, string.Format("{0}: the block holds bytes that are not a MIX word.", Name));
                     return;
                 }
                 words[i] = MIXWord.FromByteArray(buffer);
@@ -253,7 +252,7 @@ namespace MIXLib
             int block = Machine.X.Value;
             if (block < 0 || block >= Capacity)
             {
-                Console.Error.WriteLine(string.Format("{0}: there is no block {1}.", Name, block));
+                Machine.Report(string.Format("{0}: there is no block {1}.", Name, block));
                 return false;
             }
 
