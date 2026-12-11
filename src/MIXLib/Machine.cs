@@ -126,7 +126,8 @@ namespace MIXLib
 
             devices[CARD_READER] = new CardReader(this, null);
             devices[CARD_PUNCH] = new CardPunch(this, null);
-            devices[LINE_PRINTER] = new LinePrinter(this, Console.OpenStandardOutput());
+            // The printer discards its output and the terminal keeps it in memory until a host redirects them.
+            devices[LINE_PRINTER] = new LinePrinter(this, null);
             devices[TERMINAL] = new Terminal(this, new MemoryStream());
             devices[PAPER_TAPE] = new PaperTape(this, null);
         }
@@ -143,6 +144,19 @@ namespace MIXLib
 
             return devices[unitId].ToString();
         }
+
+        private readonly Queue<string> terminalLines = new Queue<string>();
+
+        /// <summary>Where the terminal reads a line when none has been supplied. Null: an IN from the terminal waits for SupplyTerminalLine.</summary>
+        public TextReader TerminalReader { get; set; }
+
+        /// <summary>Queues one line for the terminal to read; queued lines come before TerminalReader.</summary>
+        public void SupplyTerminalLine(string line) =>
+            terminalLines.Enqueue(line ?? throw new ArgumentNullException(nameof(line)));
+
+        // The next line for the terminal, or null when there is none yet.
+        internal string NextTerminalLine() =>
+            terminalLines.Count > 0 ? terminalLines.Dequeue() : TerminalReader?.ReadLine();
 
         #endregion
 
@@ -169,6 +183,21 @@ namespace MIXLib
             if (message != null)
                 Report(message);
         }
+
+        // Set by a device that cannot go on: the instruction being executed does not happen.
+        private StopReason? stopAtCurrent;
+        private string stopAtCurrentMessage;
+
+        /// <summary>
+        /// Called from inside an instruction: Step undoes it, leaving PC on its word and counting
+        /// no time for it, and stops with <paramref name="reason"/>. Running again executes it anew.
+        /// </summary>
+        internal void StopAtCurrentInstruction(StopReason reason, string message)
+        {
+            stopAtCurrent = reason;
+            stopAtCurrentMessage = message;
+        }
+
         private List<int> Breakpoints { get; set; }
         public int ExecutionTime { get; private set; }
 
@@ -277,6 +306,8 @@ namespace MIXLib
         {
             LastStop = StopReason.None;
             LastStopMessage = null;
+            stopAtCurrent = null;
+            stopAtCurrentMessage = null;
 
             // After a jump outside memory, or a set pc, there is no instruction to execute.
             if (PC < 0 || PC > 3999)
@@ -321,6 +352,18 @@ namespace MIXLib
                 bool overflow = Overflow;
                 jumpTaken = false;
                 instr.Execute(new MIXWord(w.Sign, w[1, 2]), (byte)w[3], (byte)w[4]);
+
+                // A device could not go on: the instruction did not happen and takes no time. This
+                // comes before the check below, which would take an IN at 3999 for a run past the end.
+                if (stopAtCurrent is StopReason reason)
+                {
+                    string message = stopAtCurrentMessage;
+                    stopAtCurrent = null;
+                    stopAtCurrentMessage = null;
+                    PC = at;
+                    Stop(reason, message);
+                    return;
+                }
 
                 // The next instruction must be in memory too. A jump taken to a place outside
                 // 0 to 3999 is undone (jumps change only PC, rJ and the overflow toggle) and

@@ -470,16 +470,19 @@ namespace MIXLib
             {
                 Ready = false;
 
-                int M = (int)data;
-
-                StreamWriter writer = new StreamWriter(Console.OpenStandardOutput());
-                for (int j = 0; j < BlockSize; j++)
+                if (Store != null)
                 {
-                    string outp = MIXWordToString(Machine.Memory[M + j]);
-                    writer.Write(outp);
+                    int M = (int)data;
+
+                    StreamWriter writer = new StreamWriter(Store);
+                    for (int j = 0; j < BlockSize; j++)
+                    {
+                        string outp = MIXWordToString(Machine.Memory[M + j]);
+                        writer.Write(outp);
+                    }
+                    writer.WriteLine();
+                    writer.Flush();
                 }
-                writer.WriteLine();
-                writer.Flush();
 
                 Ready = true;
             }
@@ -491,11 +494,12 @@ namespace MIXLib
             {
                 Ready = false;
 
-                int M = (int)data;
-
-                string line = Console.In.ReadLine();
+                // With no line yet, nothing is read and the IN waits to be executed again.
+                string line = Machine.NextTerminalLine();
                 if (line != null)
-                    ReadCharacters(line, M);
+                    ReadCharacters(line, (int)data);
+                else
+                    Machine.StopAtCurrentInstruction(StopReason.WaitingForInput, "TERMINAL: waiting for input");
 
                 Ready = true;
             }

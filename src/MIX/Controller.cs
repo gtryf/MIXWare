@@ -13,9 +13,19 @@ namespace MIX
 
         public MIXController()
         {
-            machine = new MIXMachine();
+            machine = ConsoleMachine();
             verbose = false;
             symbolTable = new Dictionary<string, MIXWord>();
+        }
+
+        /// <summary>A machine whose printer and terminal are the console.</summary>
+        public static MIXMachine ConsoleMachine()
+        {
+            var m = new MIXMachine();
+            m.RedirectDevice(MIXMachine.LINE_PRINTER, Console.OpenStandardOutput());
+            m.RedirectDevice(MIXMachine.TERMINAL, Console.OpenStandardOutput());
+            m.TerminalReader = Console.In;
+            return m;
         }
 
         public void Interface()
@@ -41,7 +51,7 @@ namespace MIX
                             break;
                         case "reboot":
                             Console.WriteLine("Rebooting...");
-                            machine = new MIXMachine();
+                            machine = ConsoleMachine();
                             symbolTable = new Dictionary<string, MIXWord>();
                             Console.WriteLine("Done.");
                             break;

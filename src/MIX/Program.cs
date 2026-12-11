@@ -39,7 +39,7 @@ namespace MIX
             {
                 Stream stream;
 
-                MIXMachine machine = new MIXMachine();
+                MIXMachine machine = MIXController.ConsoleMachine();
                 string inFile = GetInputFile(cmdLine);
                 if (string.IsNullOrEmpty(inFile))
                     stream = Console.OpenStandardInput();

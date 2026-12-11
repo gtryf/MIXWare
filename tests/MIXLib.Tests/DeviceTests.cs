@@ -215,19 +215,106 @@ namespace MIXLib.Tests
         [Fact]
         public void TheTerminalReadsOneLineAtATime()
         {
-            var stdin = Console.In;
-            try
-            {
-                Console.SetIn(new StringReader("AB\nBA\n"));
-                Execute(m, IN, 2300, Terminal);
-                Execute(m, IN, 2400, Terminal);
-                Assert.Equal(Chars(1, 2, 0, 0, 0), Value(2300));
-                Assert.Equal(Chars(2, 1, 0, 0, 0), Value(2400));
-            }
-            finally
-            {
-                Console.SetIn(stdin);
-            }
+            m.TerminalReader = new StringReader("AB\nBA\n");
+            Execute(m, IN, 2300, Terminal);
+            Execute(m, IN, 2400, Terminal);
+            Assert.Equal(Chars(1, 2, 0, 0, 0), Value(2300));
+            Assert.Equal(Chars(2, 1, 0, 0, 0), Value(2400));
         }
+
+        [Fact]
+        public void TheTerminalWaitsForInputAndResumesWhereItStopped()
+        {
+            var log = new StringWriter(); m.Messages = log;
+            m.Memory[0] = Word(1, 31, 16, 0, Terminal, IN);    // IN 2000(19)
+            m.Memory[1] = Word(1, 0, 0, 0, 2, 5);              // HLT
+            Assert.Equal(StopReason.WaitingForInput, m.Run());
+            Assert.Equal(0, m.PC);
+            Assert.Equal(0, m.ExecutionTime);
+            Assert.Equal(0, m.ExecutionCounts[0]);
+            Assert.Equal(0, m.ExecutionUnits[0]);
+            Assert.Equal("TERMINAL: waiting for input", m.LastStopMessage);
+            Assert.Contains("TERMINAL: waiting for input", log.ToString());
+
+            m.SupplyTerminalLine("AB");
+            Assert.Equal(StopReason.Halted, m.Run());
+            Assert.Equal(Chars(1, 2, 0, 0, 0), Value(2000));
+            Assert.Equal(1, m.ExecutionCounts[0]);
+            Assert.Equal(1, m.ExecutionUnits[0]);
+            Assert.Equal(2, m.ExecutionTime);                  // IN once + HLT, as if never paused
+        }
+
+        // A wait leaves the buffer as it was and the terminal ready, so the IN that resumes is the same IN.
+        [Fact]
+        public void AWaitingTerminalLeavesMemoryAndTheUnitAsTheyWere()
+        {
+            m.Messages = new StringWriter();
+            m.Memory[2000] = Number(1, 77);
+            m.Memory[0] = Word(1, 31, 16, 0, Terminal, IN);    // IN 2000(19)
+            m.Memory[1] = Word(1, 0, 3, 0, Terminal, 38);      // JRED 3(19)
+            m.Memory[2] = Word(1, 0, 0, 0, 2, 5);              // HLT
+            m.Memory[3] = Word(1, 0, 0, 0, 2, 5);              // HLT
+            Assert.Equal(StopReason.WaitingForInput, m.Run());
+            Assert.Equal(77, Value(2000));
+            m.SupplyTerminalLine("AB");
+            Assert.Equal(StopReason.Halted, m.Run());
+            Assert.Equal(4, m.PC);
+        }
+
+        // A breakpoint on the waiting IN does not hide why the machine stopped.
+        [Fact]
+        public void ABreakpointDoesNotRelabelAWait()
+        {
+            m.Messages = new StringWriter();
+            m.Memory[0] = Word(1, 31, 16, 0, Terminal, IN);    // IN 2000(19)
+            m.AddBreakpoint(0);
+            Assert.Equal(StopReason.WaitingForInput, m.Run());
+        }
+
+        // An IN in the last word that waits stops at that word, not as a run past the end of memory.
+        [Fact]
+        public void AWaitInTheLastWordStopsAtThatWord()
+        {
+            m.Messages = new StringWriter();
+            m.Running = true;
+            Execute(m, IN, 2000, Terminal);
+            Assert.Equal(StopReason.WaitingForInput, m.LastStop);
+            Assert.Equal(3999, m.PC);
+        }
+
+        [Fact]
+        public void QueuedLinesComeBeforeTheReader()
+        {
+            m.TerminalReader = new StringReader("BA\n");
+            m.SupplyTerminalLine("AB");
+            Execute(m, IN, 2300, Terminal);
+            Execute(m, IN, 2400, Terminal);
+            Assert.Equal(Chars(1, 2, 0, 0, 0), Value(2300));
+            Assert.Equal(Chars(2, 1, 0, 0, 0), Value(2400));
+        }
+
+        [Fact]
+        public void TheTerminalWaitsWhenItsReaderHasNoMoreLines()
+        {
+            m.Messages = new StringWriter();
+            m.TerminalReader = new StringReader("");
+            m.Memory[0] = Word(1, 31, 16, 0, Terminal, IN);    // IN 2000(19)
+            Assert.Equal(StopReason.WaitingForInput, m.Run());
+            Assert.Equal(0, m.PC);
+        }
+
+        [Fact]
+        public void TheTerminalWritesToItsStoreNotToTheConsole()
+        {
+            var store = new MemoryStream(); m.RedirectDevice(Terminal, store);
+            m.Memory[2000] = new MIXWord(Chars(1, 2, 0, 0, 0));
+            m.Memory[0] = Word(1, 31, 16, 0, Terminal, OUT); m.Memory[1] = Word(1, 0, 0, 0, 2, 5);
+            m.Run();
+            Assert.StartsWith("AB", Encoding.ASCII.GetString(store.ToArray()));
+        }
+
+        [Fact]
+        public void ThePrinterHasNoStoreUntilAHostGivesOne() =>
+            Assert.Equal("NAME: LINE_PRINTER; BLOCK SIZE: 24; BACKING STORE: N/A", new MIXMachine().GetDeviceInfo(18));
     }
 }
