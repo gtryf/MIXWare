@@ -89,6 +89,7 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
   };
 
   let loading = false;
+  let locations = new Map<number, number[]>();   // source line -> the locations it assembled to
   const extensions = [
     programGutters(lineNumbers()),
     history(),
@@ -101,7 +102,7 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
     surface,
     clearDiagnosticsOnEdit,
     keymap.of([{ key: 'Mod-b', run: toggleOnCursorLine }, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...lintKeymap]),
-    EditorView.contentAttributes.of({ 'aria-label': 'MIXAL source' }),
+    EditorView.contentAttributes.of({ 'aria-label': 'MIXAL source', tabindex: '0' }),
     EditorView.updateListener.of((update) => {
       if (loading) return;
       if (update.docChanged) events.onChange?.(update.state.field(assemblyField).stale);
@@ -116,13 +117,15 @@ export function createEditor(parent: HTMLElement, doc: string, events: EditorEve
     view,
     getSource: () => view.state.doc.toString(),
     showAssembly(result) {
+      locations = new Map(result.lines.map((l) => [l.line, l.addresses]));
       view.dispatch(setDiagnostics(view.state, toDiagnostics(view.state.doc, result)));
       view.dispatch({
         effects: [setAssembly.of(result.lines.filter((l) => l.executable).map((l) => l.line)), setCounts.of(null)],
       });
     },
     showRun(run) {
-      view.dispatch({ effects: [setCounts.of(run?.counts ?? null), setCurrentLine.of(run?.line ?? null)] });
+      const counts = run?.counts.map((c) => ({ ...c, locations: locations.get(c.line) ?? [] })) ?? null;
+      view.dispatch({ effects: [setCounts.of(counts), setCurrentLine.of(run?.line ?? null)] });
     },
     breakpoints: () => breakpointLines(view.state),
     setBreakpoints: (lines) => view.dispatch({ effects: setBreakpoints.of(lines) }),

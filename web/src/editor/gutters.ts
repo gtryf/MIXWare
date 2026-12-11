@@ -9,11 +9,11 @@ class Mark extends GutterMarker {}
 const mark = new Mark();
 
 class Count extends GutterMarker {
-  constructor(readonly count: number, readonly units: number) {
+  constructor(readonly count: number, readonly units: number, readonly locations: number[] = []) {
     super();
   }
   override eq(other: Count): boolean {
-    return other.count === this.count && other.units === this.units;
+    return other.count === this.count && other.units === this.units && other.locations.join() === this.locations.join();
   }
 }
 
@@ -50,8 +50,8 @@ function hasAt(set: RangeSet<GutterMarker>, from: number): boolean {
 
 /** A fresh assembly: its executable lines; the run is no longer stale. */
 export const setAssembly = StateEffect.define<number[]>();
-/** Counts and units per line from the last machine state, or null to clear them. */
-export const setCounts = StateEffect.define<LineCount[] | null>();
+/** Counts and units per line from the last machine state, with the locations each line assembled to; null clears them. */
+export const setCounts = StateEffect.define<(LineCount & { locations?: number[] })[] | null>();
 /** The source line of PC, or null when it has none. */
 export const setCurrentLine = StateEffect.define<number | null>();
 export const setBreakpoints = StateEffect.define<number[]>();
@@ -109,7 +109,7 @@ export const countField = StateField.define<RangeSet<Count>>({
     let next = tr.docChanged ? value.map(tr.changes) : value;
     for (const e of tr.effects) {
       if (e.is(setCounts)) {
-        next = e.value ? lineStarts(tr.state.doc, e.value.map((c) => [c.line, new Count(c.count, c.units)] as [number, Count])) : RangeSet.empty;
+        next = e.value ? lineStarts(tr.state.doc, e.value.map((c) => [c.line, new Count(c.count, c.units, c.locations)] as [number, Count])) : RangeSet.empty;
       }
     }
     return next;
@@ -184,19 +184,21 @@ class SpacerMarker extends GutterMarker {
 }
 
 class CountMarker extends GutterMarker {
-  constructor(readonly count: number, readonly units: number, readonly stale: boolean) {
+  constructor(readonly count: number, readonly units: number, readonly stale: boolean, readonly locations: number[]) {
     super();
   }
   override eq(o: CountMarker): boolean {
-    return o.count === this.count && o.units === this.units && o.stale === this.stale;
+    return o.count === this.count && o.units === this.units && o.stale === this.stale && o.locations.join() === this.locations.join();
   }
   override toDOM(): Node {
     const cell = document.createElement('span');
     cell.className = 'cm-count' + (this.stale ? ' cm-count-stale' : '');
     cell.textContent = formatCount(this.count, this.units);
+    const where = this.locations.length ? `Location ${this.locations.map((l) => String(l).padStart(4, '0')).join(', ')}: ` : '';
+    if (this.locations.length) cell.dataset.locations = this.locations.join(' ');
     cell.title = this.stale
       ? 'Out of date: the source changed after this run.'
-      : `Executed ${this.count.toLocaleString('en-US')} times, ${this.units.toLocaleString('en-US')} u in all`;
+      : `${where}executed ${this.count.toLocaleString('en-US')} times, ${this.units.toLocaleString('en-US')} u in all`;
     return cell;
   }
 }
@@ -239,7 +241,7 @@ const countGutter = gutter({
       return false;
     });
     const c = found as Count | null;
-    return c ? new CountMarker(c.count, c.units, view.state.field(assemblyField).stale) : null;
+    return c ? new CountMarker(c.count, c.units, view.state.field(assemblyField).stale, c.locations) : null;
   },
   lineMarkerChange: changedFields,
 });

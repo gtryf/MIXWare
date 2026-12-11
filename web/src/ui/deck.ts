@@ -64,7 +64,7 @@ export function createDeck(root: HTMLElement, onChange: (text: string) => void):
   const extensions = [
     lineNumbers(), history(), drawSelection(), pastColumn80, theme,
     keymap.of([...defaultKeymap, ...historyKeymap]),
-    EditorView.contentAttributes.of({ 'aria-label': 'Card deck, unit 16, 80 columns a card' }),
+    EditorView.contentAttributes.of({ 'aria-label': 'Card deck, unit 16, 80 columns a card', tabindex: '0' }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged || u.selectionSet) describe(u.state);
       if (u.docChanged && !silent) onChange(u.state.doc.toString());

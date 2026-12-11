@@ -163,7 +163,7 @@ export class Store {
 
   /** Gives the terminal its line and goes on in the mode the run was in. */
   async supplyInput(line: string): Promise<void> {
-    if (this.state.runStatus !== 'waitingForInput') return;
+    if (this.state.runStatus !== 'waitingForInput' || this.state.stale) return;
     await this.guard(() => this.client.supplyInput(line));
     if (this.state.lastMode === 'step') await this.step();
     else await this.run(this.state.lastMode);

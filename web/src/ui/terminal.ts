@@ -20,7 +20,7 @@ export function bindTerminal(root: HTMLElement, store: Store): void {
 export function renderTerminal(root: HTMLElement, s: StoreState): void {
   root.querySelector<HTMLElement>('[data-terminal-output]')!.textContent = (s.output[19] ?? '').replace(/\r\n/g, '\n');
   const form = root.querySelector<HTMLFormElement>('[data-terminal-form]')!;
-  const waiting = s.runStatus === 'waitingForInput';
+  const waiting = s.runStatus === 'waitingForInput' && !s.stale;   // after an edit, the line would go to a run that is gone
   const wasHidden = form.hidden;
   form.hidden = !waiting;
   if (waiting && wasHidden) form.querySelector('input')!.focus();

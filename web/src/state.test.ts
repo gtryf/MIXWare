@@ -74,4 +74,16 @@ describe('the store', () => {
     await store.run();
     expect(calls).toEqual(['reset', 'run']);
   });
+
+  it('after an edit while waiting for input, the line is not given to the old run, and Run starts afresh', async () => {
+    const { store, calls } = fakes([machine('waitingForInput')]);
+    await store.run();
+    expect(store.state.runStatus).toBe('waitingForInput');
+    store.sourceChanged();
+    calls.length = 0;
+    await store.supplyInput('LATE');
+    expect(calls).toEqual([]);
+    await store.run();
+    expect(calls.filter((c) => c !== 'breakpoints')).toEqual(['assemble', 'reset', 'run']);
+  });
 });

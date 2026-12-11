@@ -27,7 +27,8 @@ export function bindToolbar(root: HTMLElement, store: Store): ToolbarButtons {
 /** A button is enabled only when pressing it does something. */
 export function renderToolbar(b: ToolbarButtons, s: StoreState): void {
   const running = s.runStatus === 'running';
-  const waiting = s.runStatus === 'waitingForInput';
+  // While the machine waits for a line, Run and Step would only wait again; once the text changed they start afresh.
+  const waiting = s.runStatus === 'waitingForInput' && !s.stale;
   b.stop.disabled = !running;
   b.assemble.disabled = running;
   b.reset.disabled = running;

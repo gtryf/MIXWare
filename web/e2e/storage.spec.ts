@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { editorText } from './helpers';
 
 async function ready(page: Page, url = '/') {
   await page.goto(url);
@@ -7,14 +8,7 @@ async function ready(page: Page, url = '/') {
 
 const program = (page: Page) => page.locator('[data-program-select]');
 const saveState = (page: Page) => page.locator('[data-save-state]');
-// The whole text, copied out of the editor as a reader would: CodeMirror draws only the lines in view.
-async function lines(page: Page, editor: string): Promise<string> {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.locator(`${editor} .cm-content`).click();
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Control+C');
-  return page.evaluate(() => navigator.clipboard.readText());
-}
+const lines = editorText;
 
 async function saveCopy(page: Page, name: string) {
   await page.locator('[data-program-save-as]').click();
@@ -121,7 +115,13 @@ test('a card longer than 80 columns is marked past column 80', async ({ page }) 
   await expect(page.locator('[data-deck-position]')).toHaveText('card 1, column 86');
 });
 
-test('the repository Examples folder opens as a folder, and perms runs with its deck', async ({ page }) => {
+test('Open folder is offered only where the browser can open folders', async ({ page, browserName }) => {
+  await ready(page);
+  await expect(page.locator('[data-open-folder]')).toBeVisible({ visible: browserName === 'chromium' });
+});
+
+test('the repository Examples folder opens as a folder, and perms runs with its deck', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Folders need the File System Access API, which only Chromium has.');
   // The browser's own folder picker cannot be driven from a test, so it hands back a folder in the
   // origin-private file system holding the repository's perms.mixal and perms-input.deck.
   const fs = (await import('node:' + 'fs/promises')) as { readFile(path: string, enc: string): Promise<string> };

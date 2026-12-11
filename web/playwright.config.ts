@@ -13,6 +13,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /speed\.spec/ },
     // The speed gate runs after the rest, alone: tests running beside it would slow it down.
-    { name: 'speed', use: { ...devices['Desktop Chrome'] }, testMatch: /speed\.spec/, dependencies: ['chromium'] },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /speed\.spec/ },
+    { name: 'speed', use: { ...devices['Desktop Chrome'] }, testMatch: /speed\.spec/, dependencies: ['chromium', 'firefox'] },
   ],
 });
