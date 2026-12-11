@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MIX Playground</title>
+  </head>
+  <body>
+    <main>
+      <h1>MIX Playground</h1>
+      <p id="engine-status" role="status">Starting the engine…</p>
+      <p>
+        <button id="run-p" type="button" disabled>Run Program P</button>
+        <span id="run-p-result"></span>
+      </p>
+      <p>
+        <button id="loop" type="button" disabled>Run L JMP L</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <span id="loop-result"></span>
+      </p>
+      <p>
+        <button id="tick" type="button">Count</button>
+        <output id="ticks">0</output>
+      </p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
