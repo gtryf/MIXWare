@@ -67,14 +67,16 @@ namespace MIXLib
             var inInstr = instructionTable.Find(i => i.Name == "IN");
             stopAtCurrent = null;
             stopAtCurrentMessage = null;
+            int at = PC;
             inInstr.Execute(new MIXWord(), 0, CARD_READER);
 
-            // No first card: there is no program to start.
+            // No first card: there is no program to start, and the IN does not move PC on.
             if (stopAtCurrent is StopReason reason)
             {
                 string message = stopAtCurrentMessage;
                 stopAtCurrent = null;
                 stopAtCurrentMessage = null;
+                PC = at;
                 Stop(reason, message);
                 return;
             }

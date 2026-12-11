@@ -41,6 +41,7 @@ namespace MIXLib.Tests
             Assert.Contains("CARD_READER: no more cards", log.ToString());
             Assert.Equal(0, m.ExecutionTime);
             Assert.Equal(0, m.ExecutionCounts[0]);
+            Assert.Equal(0, m.PC);
         }
 
         [Fact]
@@ -55,6 +56,7 @@ namespace MIXLib.Tests
             Assert.Equal(StopReason.Fault, m.LastStop);
             Assert.Equal("CARD_READER: no more cards", m.LastStopMessage);
             Assert.Equal(0, m.ExecutionCounts[0]);
+            Assert.Equal(0, m.PC);
         }
 
         [Fact]

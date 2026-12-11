@@ -215,6 +215,9 @@ namespace MIXLib.Tests
             m.Memory[0] = Word(1, 31, 16, 0, CardReader, IN);
             Assert.Equal(StopReason.Fault, m.Run());
             Assert.Equal(0, m.PC);
+            Assert.Equal("CARD_READER: no more cards", m.LastStopMessage);
+            Assert.Equal(0, m.ExecutionTime);
+            Assert.Equal(0, m.ExecutionCounts[0]);
         }
 
         [Fact]
