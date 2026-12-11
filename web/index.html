@@ -32,6 +32,50 @@
       <section class="source" aria-label="Source">
         <div id="editor"></div>
       </section>
+      <div class="panels">
+        <section class="panel printer" id="printer" aria-labelledby="printer-title">
+          <h2 id="printer-title">Line printer <span class="unit">unit 18</span></h2>
+          <div class="paper empty" data-paper tabindex="0" aria-label="Printer output"></div>
+        </section>
+        <section class="panel terminal" id="terminal" aria-labelledby="terminal-title">
+          <h2 id="terminal-title">Terminal <span class="unit">unit 19</span></h2>
+          <pre class="device-text" data-terminal-output></pre>
+          <form data-terminal-form hidden>
+            <label for="terminal-input">The program is waiting for a line (at most 70 characters):</label>
+            <input id="terminal-input" type="text" autocomplete="off" spellcheck="false" />
+            <button type="submit">Send</button>
+          </form>
+        </section>
+        <section class="panel registers" id="registers" aria-labelledby="registers-title">
+          <h2 id="registers-title">Registers</h2>
+          <table>
+            <caption class="visually-hidden">Sign, bytes and value; changed since the previous stop are outlined</caption>
+            <tbody></tbody>
+          </table>
+        </section>
+        <section class="panel memory" id="memory" aria-labelledby="memory-title">
+          <h2 id="memory-title">Memory</h2>
+          <label class="follow"><input type="checkbox" data-follow-pc checked /> Follow PC</label>
+          <div class="mem-head" aria-hidden="true"><span>Loc</span><span>Word</span><span>Value</span><span>Instruction</span></div>
+          <div class="mem-viewport" data-memory-viewport tabindex="0" role="table" aria-label="Memory, locations 0 to 3999">
+            <div class="mem-rows" data-memory-rows role="rowgroup"></div>
+          </div>
+        </section>
+        <section class="panel devices" id="devices" aria-labelledby="devices-title">
+          <h2 id="devices-title">Other devices</h2>
+          <h3>Card punch <span class="unit">unit 17</span></h3>
+          <pre class="device-text" data-punch></pre>
+          <h3>Paper tape <span class="unit">unit 20</span></h3>
+          <pre class="device-text" data-paper-tape></pre>
+          <h3>Tapes and disks</h3>
+          <p><label>Unit <select data-block-unit></select></label> <button type="button" data-show-contents>Show contents</button></p>
+          <pre class="device-text" data-block-dump></pre>
+        </section>
+        <section class="panel messages" id="messages" aria-labelledby="messages-title">
+          <h2 id="messages-title">Messages</h2>
+          <ol class="device-text"></ol>
+        </section>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

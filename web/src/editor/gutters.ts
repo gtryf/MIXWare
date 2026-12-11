@@ -252,7 +252,7 @@ const theme = EditorView.baseTheme({
   '.cm-bp.cm-bp-set': { background: '#c0392b', borderColor: '#c0392b' },
   '.cm-pc-marker': { color: '#1a7f37', fontSize: '0.85em' },
   '.cm-pc-line': { backgroundColor: 'rgba(26, 127, 55, 0.12)' },
-  '.cm-count-gutter .cm-gutterElement': { textAlign: 'right', padding: '0 6px', fontVariantNumeric: 'tabular-nums' },
+  '.cm-count-gutter .cm-gutterElement': { textAlign: 'right', padding: '0 6px 0 14px', fontVariantNumeric: 'tabular-nums' },
   '.cm-count-stale': { opacity: 0.4 },
 });
 

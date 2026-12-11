@@ -16,6 +16,8 @@ export interface MachineClient {
   setBreakpoints(lines: number[]): Promise<number[]>;
   supplyInput(line: string): Promise<void>;
   memory(from: number, count: number): Promise<MemoryRow[]>;
+  /** The words a tape or disk holds, in order. */
+  deviceDump(unit: number): Promise<MemoryRow[]>;
 }
 
 export class MachineRestartedError extends Error {
@@ -159,5 +161,9 @@ export class WorkerMachineClient implements MachineClient {
 
   async memory(from: number, count: number): Promise<MemoryRow[]> {
     return (await this.request({ op: 'memory', from, count })).memory ?? [];
+  }
+
+  async deviceDump(unit: number): Promise<MemoryRow[]> {
+    return (await this.request({ op: 'deviceDump', unit })).memory ?? [];
   }
 }

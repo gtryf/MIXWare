@@ -27,6 +27,7 @@ function fakes(runStates: MachineState[] = [machine('halted')]) {
     setBreakpoints: async (lines) => (calls.push('breakpoints'), lines),
     supplyInput: async () => void calls.push('input'),
     memory: async () => [],
+    deviceDump: async () => [],
   };
   const editor: SourceEditor = {
     getSource: () => ' HLT\n END 0\n', showAssembly: () => {}, showRun: () => {}, breakpoints: () => [], focusFirstError: () => {},
